@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Ril 892 – Zungen- und Herzstückverschlüsse</title>
+<style>
+  :root{
+    --bg:#0f1720; --panel:#182432; --panel2:#1f2e40;
+    --accent:#e2001a; --accent2:#ff6b6b; --text:#e8edf3; --muted:#9fb0c3;
+    --ok:#2ecc71; --warn:#f4b400; --line:#33465c;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);}
+  header{background:linear-gradient(135deg,#1a2636,#0f1720);padding:20px 28px;border-bottom:3px solid var(--accent);}
+  header h1{margin:0;font-size:22px;}
+  header p{margin:4px 0 0;color:var(--muted);font-size:13px;}
+  header a{color:var(--accent2);}
+  nav{display:flex;flex-wrap:wrap;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10;}
+  nav button{background:none;border:none;color:var(--muted);padding:14px 18px;cursor:pointer;font-size:14px;border-bottom:3px solid transparent;}
+  nav button:hover{color:var(--text);}
+  nav button.active{color:var(--text);border-bottom-color:var(--accent);background:var(--panel2);}
+  main{padding:22px 28px 60px;max-width:1100px;margin:0 auto;}
+  .view{display:none;}
+  .view.active{display:block;}
+  .bauteil-badge{display:inline-block;background:var(--accent);color:#fff;padding:3px 10px;border-radius:12px;font-size:12px;margin-bottom:14px;}
+  h2{border-left:4px solid var(--accent);padding-left:10px;margin-top:30px;}
+  .hint{color:var(--muted);font-size:13px;margin-bottom:18px;}
+
+  /* Mindmap */
+  .branch{margin:10px 0;}
+  .branch-head{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-weight:600;}
+  .branch-head:hover{border-color:var(--accent);}
+  .branch-head .arrow{transition:transform .2s;color:var(--accent2);}
+  .branch.open .branch-head .arrow{transform:rotate(90deg);}
+  .branch-body{display:none;padding:10px 10px 4px 22px;border-left:2px solid var(--line);margin-left:12px;}
+  .branch.open .branch-body{display:block;}
+  .leaf{background:var(--panel2);border-radius:6px;padding:8px 12px;margin:6px 0;font-size:14px;}
+  .leaf b{color:var(--accent2);}
+  .leaf .num{color:var(--muted);font-size:12px;}
+
+  /* Checklist */
+  .step{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:10px 0;display:flex;gap:12px;align-items:flex-start;}
+  .step input{margin-top:4px;width:18px;height:18px;flex-shrink:0;}
+  .step.done{opacity:.55;}
+  .step .txt b{display:block;margin-bottom:3px;}
+  .step .txt span{color:var(--muted);font-size:13px;}
+  .reset-btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:8px 14px;border-radius:6px;cursor:pointer;margin-top:14px;}
+  .warnbox{background:#3a1f1f;border:1px solid var(--accent);border-radius:8px;padding:12px 16px;margin:16px 0;font-size:14px;}
+
+  /* Tables */
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px;}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;}
+  th{background:var(--panel2);}
+  tr:nth-child(even){background:#141f2b;}
+  .sollwert{color:var(--ok);font-weight:600;}
+
+  /* Merkblatt-Katalog */
+  .mb-layout{display:flex;gap:20px;align-items:flex-start;}
+  .mb-list{width:300px;flex-shrink:0;}
+  .mb-search{width:100%;padding:9px 12px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--text);margin-bottom:10px;font-size:14px;}
+  .mb-item{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-bottom:8px;cursor:pointer;}
+  .mb-item:hover{border-color:var(--accent);}
+  .mb-item.active{border-color:var(--accent);background:var(--panel2);}
+  .mb-item .vnr{color:var(--accent2);font-size:12px;display:block;}
+  .mb-detail{flex:1;min-width:0;}
+  .mb-detail h3{margin-top:0;}
+  .mb-meta{color:var(--muted);font-size:12px;margin-bottom:14px;}
+  .mb-abschnitt{margin:18px 0 8px;font-weight:600;color:var(--accent2);border-bottom:1px solid var(--line);padding-bottom:4px;}
+  .mb-table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  .mb-table th,.mb-table td{border:1px solid var(--line);padding:6px 7px;vertical-align:top;}
+  .mb-table th{background:var(--panel2);}
+  .mb-nr{color:var(--muted);width:26px;text-align:center;}
+  .mb-freq{text-align:center;width:34px;color:var(--ok);}
+  .mb-mark{text-align:center;width:26px;}
+  @media (max-width:800px){.mb-layout{flex-direction:column;} .mb-list{width:100%;}}
+</style>
+</head>
+<body>
+<div id="pwGate" style="position:fixed;inset:0;background:#0f1720;color:#e8edf3;display:flex;align-items:center;justify-content:center;z-index:99999;font-family:'Segoe UI',Arial,sans-serif;">
+  <div style="background:#182432;border:1px solid #33465c;border-radius:12px;padding:28px 32px;max-width:320px;width:90%;text-align:center;">
+    <h2 style="margin:0 0 14px;font-size:17px;">Zugang geschützt</h2>
+    <input id="pwInput" type="password" placeholder="Passwort" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid #33465c;background:#1f2e40;color:#e8edf3;font-size:14px;margin-bottom:10px;box-sizing:border-box;" onkeydown="if(event.key==='Enter')checkPw()">
+    <button onclick="checkPw()" style="width:100%;padding:10px;border-radius:8px;border:none;background:#e2001a;color:#fff;font-size:14px;cursor:pointer;">Öffnen</button>
+    <p id="pwError" style="color:#ff6b6b;font-size:12px;margin:10px 0 0;display:none;">Falsches Passwort.</p>
+  </div>
+</div>
+<script>
+(function(){
+  var ok = localStorage.getItem('ril892auth') === 'ok';
+  if(ok){
+    var g=document.getElementById('pwGate');
+    if(g) g.style.display='none';
+  }
+  window.checkPw = function(){
+    var v = document.getElementById('pwInput').value;
+    if(v === '1234'){
+      localStorage.setItem('ril892auth','ok');
+      document.getElementById('pwGate').style.display='none';
+    } else {
+      document.getElementById('pwError').style.display='block';
+    }
+  };
+})();
+</script>
+
+
+<header>
+  <h1>Ril 892 — Zungen- und Herzstückverschlüsse</h1>
+  <p>Baugruppe aus dem Ril 892 Zentrum (Teil 2, Anhang 2 · 892.9302, Stand B76, 28.07.2025). <a href="ril892_zentrum.html">← Zurück zum Hub</a></p>
+</header>
+
+<nav id="nav">
+  <button data-view="mindmap" class="active">Mindmap Verschlusstypen</button>
+  <button data-view="checkliste">Checkliste: Ganzheitliche Inspektion</button>
+  <button data-view="kennzahlen">Kennzahlen &amp; Maßtabellen</button>
+  <button data-view="merkblaetter">Merkblätter (892.9302)</button>
+</nav>
+
+<main>
+
+  <!-- MINDMAP -->
+  <div class="view active" id="view-mindmap">
+    <span class="bauteil-badge">Bauteil: Zungen- und Herzstückverschlüsse mit Übertragungsteilen</span>
+    <p class="hint">Anhang 2 der Ril 892.02 „Baugruppen und Komponenten", 21 Merk-/Prüfblätter — hier nach Verschlusstyp gruppiert.</p>
+
+    <div class="branch" id="b1">
+      <div class="branch-head"><span>1. Grundlagen &amp; Übergreifendes</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <div class="leaf"><span class="num">A00</span> Ganzheitliche Herangehensweise bei der Inspektion — Sichtprüfungs-Rundgang für Weichenantrieb, Zungenprüfkontakt, Verschlüsse/Beistellvorrichtungen, Zungenrollvorrichtungen/Gleitstühle (→ eigene Checkliste).</div>
+        <div class="leaf"><span class="num">Z01</span> Schmierstoffe für Weichen — zugelassene Fließfette und Schmierstoffgeber für automatische Schmiervorrichtung (ASV).</div>
+        <div class="leaf"><span class="num">A95</span> Inspektionstabelle Weichenantriebe — Max. Stellkraft und Auffahrbarkeit je Antriebstyp (DB 258, S 700, L 700H u.a.).</div>
+        <div class="leaf"><span class="num">V96</span> Meldeblatt Brüche von LST-Bauteilen in Weichen — Meldeweg an Weichentechnik I.NAI 411 und EBL.</div>
+      </div>
+    </div>
+
+    <div class="branch" id="b2">
+      <div class="branch-head"><span>2. Klammer-/Klinkenverschlüsse (wartungsbehaftet)</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <div class="leaf"><span class="num">A01</span> Weichen mit Klammerverschlüssen — Standard-Klammerverschluss, Schieberstange/Zungenkloben/Verschlussstück, Grundmerkblatt für alle Varianten.</div>
+        <div class="leaf"><span class="num">A25</span> Klinkenverschluss CKA 12/CKA 13/CKA 15 (Siemens Schweiz AG) — analoger Aufbau wie A01, Verschlussklinke statt -klammer.</div>
+        <div class="leaf"><span class="num">V51 / V71</span> Prüfblätter — Zungenaufschlag, Überdeckung, Durchfahrrille dokumentieren (Soll/Ist je Verschluss).</div>
+        <div class="leaf"><span class="num">V53 / A73</span> Maße &amp; Toleranzen — Zungenaufschlag/Überdeckung/Stellweg für Klammer-/Klinkenverschlüsse.</div>
+      </div>
+    </div>
+
+    <div class="branch" id="b3">
+      <div class="branch-head"><span>3. Wartungsarme &amp; optimierte Verschlüsse</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <div class="leaf"><span class="num">A20</span> DB Einheitsverschlüsse EVZ, EVH und EBV — moderne Standardverschlüsse, gleicher Prüfumfang wie A01, teils mit ASV.</div>
+        <div class="leaf"><span class="num">A21</span> Wartungsarme Klammer-/Weichenendverschlüsse WKV/WEV (CDP) — reduzierte Wartungsintervalle.</div>
+        <div class="leaf"><span class="num">A13</span> Weichen mit optimiertem Stellsystem und HRS-Verschlüssen — Zungenrestkraft, Umstellwiderstand, Anzugsdrehmomente selbstsichernder Muttern.</div>
+        <div class="leaf"><span class="num">V55 / V81</span> Prüfblätter EVZ/EVH bzw. WKV/WEV.</div>
+        <div class="leaf"><span class="num">V56 / V83</span> Maße &amp; Toleranzen EVZ/EVH/EBV bzw. WKV/WEV.</div>
+        <div class="leaf"><span class="num">V60 / V61</span> Prüfblatt bzw. Tabellen zur Überdeckungs-/Zungenspitzenbewegungsprüfung (HRS-Verschluss).</div>
+      </div>
+    </div>
+
+    <div class="branch" id="b4">
+      <div class="branch-head"><span>4. Weichen ohne Verschluss / Übertragungsteile</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <div class="leaf"><span class="num">A02</span> Schnellstläuferweichen in Ablaufanlagen (Weichen ohne Verschlüsse) — reduzierter Prüfumfang, BKZ-Fristen (Ablaufanlagen-spezifisch).</div>
+        <div class="leaf"><span class="num">A36</span> Zungenrollvorrichtungen (ZRV) — Wirksamkeit, Wartungszustand, Regulierung; Bauarten Schwihag, Austroroll, CDP, BWG, EKOS.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHECKLISTE -->
+  <div class="view" id="view-checkliste">
+    <span class="bauteil-badge">892.9302A00 — Ganzheitliche Herangehensweise bei der Inspektion von Weichen</span>
+    <p class="hint">Ziel: gesamthafter Überblick über den Weichenzustand, sofern die Tätigkeiten nicht bereits Teil des aktuellen Inspektionsauftrags sind. Geltungsbereich: Stell-/Überwachungssystem mit mind. einer nicht-wartungsarmen Komponente (Frist &lt; 6 Monate bei normaler Belastung).</p>
+
+    <div class="step"><input type="checkbox" data-step="1"><div class="txt"><b>Weichenantrieb — Erdung</b><span>Erdung vorhanden, beiderseitig angeschlossen und augenscheinlich unversehrt?</span></div></div>
+    <div class="step"><input type="checkbox" data-step="2"><div class="txt"><b>Weichenantrieb — Gestängeabdeckung</b><span>Gestängeabdeckung für Stell- und Prüferschieber unbeschädigt und frei von Fremdkörpern/Schotter?</span></div></div>
+    <div class="step"><input type="checkbox" data-step="3"><div class="txt"><b>Weichenantrieb — äußerer Zustand</b><span>Teile des Antriebs außen ohne sichtbare Beschädigungen, Deckel vorhanden und unbeschädigt?</span></div></div>
+    <div class="step"><input type="checkbox" data-step="4"><div class="txt"><b>Weichenantrieb — Kabel</b><span>Flexibles Kabel mit Schutzschlauch zwischen Kabelverteiler und Antrieb vorhanden und unbeschädigt?</span></div></div>
+    <div class="step"><input type="checkbox" data-step="5"><div class="txt"><b>Weichenantrieb — Lauf</b><span>Läuft der Antrieb gleichmäßig und geräuscharm?</span></div></div>
+
+    <div class="step"><input type="checkbox" data-step="6"><div class="txt"><b>Zungenprüfkontakt — Erdung</b><span>Erdung vorhanden, beiderseitig angeschlossen und augenscheinlich unversehrt?</span></div></div>
+    <div class="step"><input type="checkbox" data-step="7"><div class="txt"><b>Zungenprüfkontakt — Gestängeabdeckung</b><span>Gestängeabdeckung für Prüferschieber unbeschädigt und frei von Fremdkörpern/Schotter?</span></div></div>
+    <div class="step"><input type="checkbox" data-step="8"><div class="txt"><b>Zungenprüfkontakt — äußerer Zustand</b><span>Teile außen ohne sichtbare Beschädigungen, Deckel vorhanden und unbeschädigt?</span></div></div>
+    <div class="step"><input type="checkbox" data-step="9"><div class="txt"><b>Zungenprüfkontakt — Kabel</b><span>Flexibles Kabel mit Schutzschlauch zwischen Kabelverteiler und Zungenprüfkontakt vorhanden und unbeschädigt?</span></div></div>
+
+    <div class="step"><input type="checkbox" data-step="10"><div class="txt"><b>Verschlüsse/Beistellvorrichtungen — Abdeckhauben</b><span>Abdeckhauben (Verschlussfach-/Verschlussschwellen-/Verschlussstückabdeckungen) vorhanden, unbeschädigt und richtig gesichert?</span></div></div>
+    <div class="step"><input type="checkbox" data-step="11"><div class="txt"><b>Verschlüsse — Sicherungselemente</b><span>Sicherungselemente der Verschlussklammerschrauben vorhanden und unbeschädigt (Schraubensicherungsbleche, Splinte, Stifte)?</span></div></div>
+    <div class="step"><input type="checkbox" data-step="12"><div class="txt"><b>Verschlüsse — Leichtgängigkeit</b><span>Sind die Verschlüsse geschmiert und leichtgängig? (Weiche umstellen zur Prüfung)</span></div></div>
+    <div class="step"><input type="checkbox" data-step="13"><div class="txt"><b>Verschlüsse — Verschlussplatten</b><span>Weisen die Verschlussplatten an beweglichen Herzstückspitzen keine sichtbaren Schäden auf?</span></div></div>
+
+    <div class="step"><input type="checkbox" data-step="14"><div class="txt"><b>Zungenrollvorrichtungen/Gleitstühle</b><span>ZRV augenscheinlich intakt (Rollen frei von Schmutz/Rieselgut, keine Beschädigungen)? Falls keine ZRV: sind alle Gleitstühle gereinigt und geschmiert bzw. geölt?</span></div></div>
+
+    <button class="reset-btn" id="resetChecklist">Checkliste zurücksetzen</button>
+
+    <div class="warnbox">⚠ Offenbart die Sichtprüfung Mängel, ist der Sollzustand wiederherzustellen (Abs. 3).</div>
+  </div>
+
+  <!-- KENNZAHLEN -->
+  <div class="view" id="view-kennzahlen">
+    <span class="bauteil-badge">Referenzwerte 892.9302</span>
+
+    <h2>Fristenspalten in den Merkblättern (892.9302)</h2>
+    <p class="hint">Anders als bei BÜ-Technik (892.9315) richten sich die Fristen hier nach der <b>Belastung/Geschwindigkeit</b> der Weiche, nicht nach der Zuständigkeit:</p>
+    <table>
+      <tr><th>Spalte</th><th>Bedeutung</th></tr>
+      <tr><td>v≥200 km/h</td><td>Schnellfahrstrecken-Weichen — kürzeste Fristen</td></tr>
+      <tr><td>stark (BKZ 50)</td><td>Belastungsklasse 50 — stark befahren</td></tr>
+      <tr><td>normal (BKZ 40)</td><td>Belastungsklasse 40 — normal befahren</td></tr>
+      <tr><td>schwach (BKZ 30)</td><td>Belastungsklasse 30 — schwach befahren</td></tr>
+      <tr><td>ortsgest./Nebengl.</td><td>Ortsgestellte Weichen bzw. Nebengleis — längste Fristen</td></tr>
+    </table>
+    <p class="hint">Zusätzlich zwei Markierungsspalten: <b>Abnahmeprüfung</b> und <b>Einbau/Umbauprüfung</b> (X = anzuwenden).</p>
+
+    <h2>Anzugsdrehmomente selbstsichernder Muttern (892.9302A13)</h2>
+    <table>
+      <tr><th>Gewinde</th><th>Schlüsselweite</th><th>Drehmoment</th></tr>
+      <tr><td>M 16</td><td>24</td><td class="sollwert">140 Nm</td></tr>
+      <tr><td>M 20</td><td>30</td><td class="sollwert">290 Nm</td></tr>
+      <tr><td>M 24</td><td>36</td><td class="sollwert">500 Nm</td></tr>
+    </table>
+
+    <h2>Durchfahrrille / Durchfahrweite — Grenzwerte</h2>
+    <table>
+      <tr><th>Kriterium</th><th>Grenzwert</th></tr>
+      <tr><td>Durchfahrrille, Weichen von Zügen befahren</td><td class="sollwert">≥ 58 mm</td></tr>
+      <tr><td>Durchfahrrille, S 49-190 im abzweigenden Strang</td><td class="sollwert">≥ 64 mm</td></tr>
+      <tr><td>Durchfahrrille, nur Rangierfahrten</td><td class="sollwert">≥ 50 mm</td></tr>
+      <tr><td>Durchfahrweite v ≤ 40 km/h</td><td class="sollwert">≤ 1389 mm</td></tr>
+      <tr><td>Durchfahrweite 40 &lt; v ≤ 160 km/h</td><td class="sollwert">≤ 1387 mm</td></tr>
+      <tr><td>Durchfahrweite v &gt; 160 km/h</td><td class="sollwert">≤ 1385 mm</td></tr>
+      <tr><td>Zungenrestkraft (optimiertes Stellsystem/HRS)</td><td class="sollwert">≤ 1 kN</td></tr>
+      <tr><td>Umstellwiderstand Zungenrollvorrichtung (je nach Zweiggleisradius)</td><td class="sollwert">1000–3500 N</td></tr>
+      <tr><td>Luftspalt abliegende Zunge über Gleitstühlen (ZRV)</td><td class="sollwert">1–4 mm (max. 3 mm an Verschluss-Nachbarschwellen)</td></tr>
+    </table>
+
+    <h2>892.9302Z01 — Zugelassene Schmierstoffe für Weichen</h2>
+    <table>
+      <tr><th>Zweck</th><th>Produkt</th><th>Hinweis</th></tr>
+      <tr><td>Fließfett Gleitstühle/Verschlüsse</td><td>Rhenus LSN 04 XT DB</td><td>Weichenfließfett, biologisch abbaubar</td></tr>
+      <tr><td>Fließfett Gleitstühle/Verschlüsse</td><td>Klüberrail AL 32-2000 DB</td><td>Mat.-Nr. 519759, Applikation mit Weichensprühgerät möglich</td></tr>
+      <tr><td>Schmierstoffgeber ASV (Verschlüsse)</td><td>Simalube 125</td><td>Mat.-Nr. 1252641, befüllt mit Bechem Hydrostar HEES 46 EEL</td></tr>
+      <tr><td>Schmierstoffgeber ASV (ohne el. Steuereinheit)</td><td>permaNova 65</td><td>Mat.-Nr. 1366661, befüllt mit Bechem Hydrostar HEES 46 EEL</td></tr>
+    </table>
+
+    <h2>892.9302A95 — Max. Stellkraft elektrischer Weichenantriebe (Auszug)</h2>
+    <table>
+      <tr><th>Antrieb</th><th>Max. Stellkraft</th><th>Auffahrbarkeit</th></tr>
+      <tr><td>DB 258, WA 350</td><td>6,5 kN</td><td>auffahrbar</td></tr>
+      <tr><td>S 700 / DB 700 / S 700 K/KM/V</td><td>6,5 kN</td><td>auffahrbar</td></tr>
+      <tr><td>L 700H / L 826H</td><td>6,5 kN</td><td>auffahrbar</td></tr>
+      <tr><td>DB 700, S 700 K/KM, L 700H/L 826H</td><td>6,5 kN</td><td>nicht auffahrbar</td></tr>
+      <tr><td>S 700 K/KM, L 700H/L 826H (Zungenvorrichtung EW 60-2500, Herzstück EW 60-7000/6000)</td><td>9,5 kN</td><td>nicht auffahrbar</td></tr>
+      <tr><td>S 700 K/KM, L 700H/L 826H (Klothoidenweichen, Einzelantrieb-Stellsystem Z1–Z8/H1)</td><td>5,5 kN</td><td>nicht auffahrbar</td></tr>
+    </table>
+
+    <h2>Vordruck-Übersicht Prüfblätter &amp; Maße-/Toleranztabellen</h2>
+    <p class="hint">Reine Dokumentations-/Messformulare (keine Wm/Sig/BezL-Checkliste) — Sollwerte je Weichentyp im Original-Formblatt.</p>
+    <table>
+      <tr><th>Vordruck</th><th>Titel</th><th>Zweck</th></tr>
+      <tr><td>892.9302V51</td><td>Prüfblatt Weichen mit Klammerverschlüssen</td><td>Zungenaufschlag/Überdeckung/Durchfahrrille dokumentieren</td></tr>
+      <tr><td>892.9302V53</td><td>Maße &amp; Toleranzen Klammer-/Gabelverschlüsse</td><td>Sollwerte Zungenaufschlag, Überdeckung, Stellweg</td></tr>
+      <tr><td>892.9302V55</td><td>Prüfblatt Einheitsverschlüsse EVZ/EVH</td><td>wie V51, für EVZ/EVH</td></tr>
+      <tr><td>892.9302V56</td><td>Maße &amp; Toleranzen EVZ, EVH, EBV</td><td>wie V53, für DB-Einheitsverschluss</td></tr>
+      <tr><td>892.9302V60</td><td>Prüfblatt optimiertes Stellsystem/HRS-Verschlüsse</td><td>wie V51, für HRS</td></tr>
+      <tr><td>892.9302V61</td><td>Tabellen Überdeckung/Zungen- bzw. Herzstückspitzenbewegung</td><td>Grenzwerttabellen HRS-Verschluss</td></tr>
+      <tr><td>892.9302V71</td><td>Prüfblatt Klinkenverschluss CKA 12/13/15</td><td>wie V51, für CKA</td></tr>
+      <tr><td>892.9302A73</td><td>Maße &amp; Toleranzen Klinkenverschlüsse/Beistellvorrichtungen CKA</td><td>wie V53, für CKA</td></tr>
+      <tr><td>892.9302V81</td><td>Prüfblatt WKV/WEV</td><td>wie V51, für wartungsarmen Verschluss</td></tr>
+      <tr><td>892.9302V83</td><td>Maße &amp; Toleranzen WKV/WEV (CDP)</td><td>wie V53, für WKV/WEV</td></tr>
+      <tr><td>892.9302A95</td><td>Inspektionstabelle elektrische Weichenantriebe</td><td>Max. Stellkraft/Auffahrbarkeit je Antriebstyp (s.o.)</td></tr>
+      <tr><td>892.9302V96</td><td>Meldeblatt Brüche von LST-Bauteilen in Weichen</td><td>Meldeweg an Weichentechnik I.NAI 411 und EBL</td></tr>
+    </table>
+  </div>
+
+  <!-- MERKBLÄTTER KATALOG -->
+  <div class="view" id="view-merkblaetter">
+    <span class="bauteil-badge">892.9302 Anhang 2 — Merkblätter Zungen-/Herzstückverschlüsse</span>
+    <p class="hint">Checklisten-Merkblätter (8 von 21 Vordrucken — die übrigen 13 sind reine Prüf-/Maßformulare, siehe Kennzahlen-Tab). Fristenspalten: v≥200 km/h, stark (BKZ50), normal (BKZ40), schwach (BKZ30), ortsgest./Nebengl. — jeweils in Monaten. Marken: <b>Abn.</b> = Abnahmeprüfung, <b>Einb.</b> = Einbau-/Umbauprüfung.</p>
+    <div class="mb-layout">
+      <div class="mb-list">
+        <input type="text" class="mb-search" id="mbSearch" placeholder="Suche nach Vordruck-Nr. oder Bauteil...">
+        <div id="mbListItems"></div>
+      </div>
+      <div class="mb-detail" id="mbDetail"></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+(function(){
+  var navButtons = document.querySelectorAll('#nav button');
+  var views = document.querySelectorAll('.view');
+  navButtons.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      navButtons.forEach(function(b){ b.classList.remove('active'); });
+      views.forEach(function(v){ v.classList.remove('active'); });
+      btn.classList.add('active');
+      document.getElementById('view-' + btn.getAttribute('data-view')).classList.add('active');
+    });
+  });
+
+  document.querySelectorAll('.branch-head').forEach(function(head){
+    head.addEventListener('click', function(){
+      head.parentElement.classList.toggle('open');
+    });
+  });
+
+  document.querySelectorAll('.step input[type=checkbox]').forEach(function(cb){
+    cb.addEventListener('change', function(){
+      cb.closest('.step').classList.toggle('done', cb.checked);
+    });
+  });
+  document.getElementById('resetChecklist').addEventListener('click', function(){
+    document.querySelectorAll('.step input[type=checkbox]').forEach(function(cb){
+      cb.checked = false;
+      cb.closest('.step').classList.remove('done');
+    });
+  });
+})();
+</script>
+
+<script>
+(function(){
+  var freqCols = ["v200","stark","normal","schwach","orts"];
+  var freqColsFull = {v200:"v≥200 km/h", stark:"stark (BKZ50)", normal:"normal (BKZ40)", schwach:"schwach (BKZ30)", orts:"ortsgest./Nebengl."};
+
+  var merkblaetter = [
+    {
+      vordruck: "892.9302A00",
+      titel: "Ganzheitliche Herangehensweise bei der Inspektion von Weichen",
+      bauteil: "Allgemein – Inspektionsleitfaden (alle Verschlusstypen)",
+      stand: "B76 (28.07.2025)",
+      abschnitte: [
+        { name: "Sichtprüfungen (ohne feste Fristenspalten – ergänzend zum Inspektionsauftrag)", items: [
+          {nr:1, text:"Weichenantrieb: Erdung beiderseitig angeschlossen und unversehrt?"},
+          {nr:2, text:"Weichenantrieb: Gestängeabdeckung unbeschädigt, frei von Fremdkörpern/Schotter?"},
+          {nr:3, text:"Weichenantrieb: keine sichtbaren Beschädigungen, Deckel vorhanden/unbeschädigt?"},
+          {nr:4, text:"Weichenantrieb: flexibles Kabel mit Schutzschlauch vorhanden/unbeschädigt?"},
+          {nr:5, text:"Weichenantrieb: läuft gleichmäßig und geräuscharm?"},
+          {nr:6, text:"Zungenprüfkontakt: Erdung beiderseitig angeschlossen und unversehrt?"},
+          {nr:7, text:"Zungenprüfkontakt: Gestängeabdeckung unbeschädigt, frei von Fremdkörpern?"},
+          {nr:8, text:"Zungenprüfkontakt: keine sichtbaren Beschädigungen, Deckel vorhanden?"},
+          {nr:9, text:"Zungenprüfkontakt: flexibles Kabel vorhanden/unbeschädigt?"},
+          {nr:10, text:"Verschlüsse: Abdeckhauben vorhanden, unbeschädigt, richtig gesichert?"},
+          {nr:11, text:"Verschlüsse: Sicherungselemente der Klammerschrauben vorhanden/unbeschädigt?"},
+          {nr:12, text:"Verschlüsse: geschmiert und leichtgängig (Weiche umstellen)?"},
+          {nr:13, text:"Verschlussplatten an beweglichen Herzstückspitzen ohne sichtbare Schäden?"},
+          {nr:14, text:"ZRV/Gleitstühle: augenscheinlich intakt bzw. gereinigt und geschmiert?"}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9302A01",
+      titel: "Weichen mit Klammerverschlüssen",
+      bauteil: "Zungenverschluss – Klammerverschluss (Standard)",
+      stand: "B76 (28.07.2025)",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Schieberstange, Verschlussklammer-/-stücke bzw. Gleitteile schmieren.", f:["-",6,6,6,"-"]},
+          {nr:2, text:"Stellsystem, Übertragungsgestänge, Bolzen schmieren.", f:[6,6,6,12,12]},
+          {nr:4, text:"Lagerstellen der Winkelhebel schmieren.", f:[6,6,6,12,12]}
+        ]},
+        { name: "2. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:5, text:"Sind Abdeckhauben vorhanden, unbeschädigt und richtig gesichert?", f:[0.5,1,2,4,12], abnahme:true, einbau:true},
+          {nr:6, text:"Sind Verschlussfächer/-schwellen sauber und gut entwässert?", f:[0.5,1,2,4,12], einbau:true},
+          {nr:7, text:"Sind alle Gleitstühle gereinigt und geschmiert bzw. geölt?", f:[0.5,1,2,4,12], einbau:true},
+          {nr:8, text:"Lagereisen für Weichenantrieb/Zungenprüfer/Winkelhebel flächig mit Schotter unterfüttert?", f:[6,6,12,24,"-"], abnahme:true, einbau:true},
+          {nr:9, text:"Haben Zungenkloben mit Klammer/Stück/Stangen ausreichenden Abstand zur Schwelle?", f:[2,2,2,4,36], einbau:true},
+          {nr:10, text:"Sind Zungen im Wurzelbereich freigängig (Abstand Zungenfuß–Gleitfläche > 0,1 mm)?", einbau:true},
+          {nr:12, text:"Durchfahrrille ausreichend groß?", f:[12,12,12,12,24], abnahme:true, einbau:true},
+          {nr:13, text:"Liegt der Umstellwiderstand der Weichenzungen unter den Maximal-Vorgaben?", f:[24,24,24,24,24], einbau:true},
+          {nr:14, text:"Ist die Umstellbarkeit mit normalem Kraftaufwand gewährleistet?", f:["-",24,24,24,24], einbau:true},
+          {nr:15, text:"Ist die Zungenrestkraft der Feder-/Federschienenzungen im Sollbereich?", f:[24,24,24,24,24], abnahme:true, einbau:true},
+          {nr:24, text:"Ist der Zungenaufschlag gemäß 892.9302V53 in beiden Endlagen etwa gleich groß? (nur bewegliches Herzstück)", f:[12,12,12,24,36], einbau:true},
+          {nr:25, text:"Ist die Überdeckung gemäß 892.9302V53 in beiden Endlagen etwa gleich groß?", f:[1,1,2,4,12], abnahme:true, einbau:true},
+          {nr:26, text:"Ist die Verschlusseinstellung in Ordnung?", f:[1,1,2,4,12], abnahme:true, einbau:true},
+          {nr:33, text:"Ist der Austritt der Schieberstange aus dem Führungsstück beidseitig gleich groß?", f:[12,12,12,24,"-"], einbau:true},
+          {nr:44, text:"Prüfung Verbindungselemente der Stell-/Prüferstangen (Bolzen ausbauen, prüfen, ggf. erneuern, schmieren).", f:[24,24,24,24,24], einbau:true},
+          {nr:51, text:"Sind die Bolzen gangbar? Leergang in Verbindungsbolzen ≤ 0,5 mm?", f:[24,24,24,24,24], einbau:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9302A02",
+      titel: "Schnellstläuferweichen in Ablaufanlagen (Weichen ohne Verschlüsse)",
+      bauteil: "Ablaufanlagen – Weiche ohne Verschluss",
+      stand: "B76 (28.07.2025)",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Stellsystem, Bolzen schmieren.", f:["-",1,1,1,"-"]}
+        ]},
+        { name: "2.1 Sichtprüfungen/Zustand", items: [
+          {nr:2, text:"Sind die Verschlussfächer sauber und gut entwässert?", f:["-",1,2,4,"-"], einbau:true},
+          {nr:3, text:"Sind alle Gleitstühle gereinigt und geschmiert bzw. geölt?", f:["-",1,1,1,"-"], einbau:true},
+          {nr:4, text:"Lagereisen für Weichenantrieb flächig mit Schotter unterfüttert?", f:["-",6,12,24,"-"], abnahme:true, einbau:true},
+          {nr:5, text:"Sind Zungen im Wurzelbereich freigängig (Abstand > 0,1 mm)?", einbau:true},
+          {nr:6, text:"Zungenverbindungsstange richtig eingebaut (rechtwinklig zur geraden Backenschiene)?", einbau:true},
+          {nr:7, text:"Prüfung Sicherungselemente (Bolzen gesichert, Sicherungsbleche/Splinte)?", f:["-",1,2,4,"-"], einbau:true},
+          {nr:8, text:"Bei regulierbarer Stellstange: Stangengewinde im Schauloch sichtbar, Abdeckung vorhanden?", abnahme:true, einbau:true},
+          {nr:9, text:"Prüfung Verschraubungen (Kontermuttern fest, Verdrehsicherung wirksam, Längeneinstellung)?", f:["-",2,2,4,"-"], einbau:true},
+          {nr:10, text:"Prüfung Verbindungselemente der Stell-/Zungenverbindungsstangen (Bolzen ausbauen, Verschleiß, ggf. erneuern).", f:["-",24,24,24,"-"]}
+        ]},
+        { name: "2.1.2 Messungen", items: [
+          {nr:11, text:"Ist die Durchfahrrille ≥ 50 mm?", f:["-",12,12,12,"-"], abnahme:true, einbau:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9302A13",
+      titel: "Weichen mit optimiertem Stellsystem und HRS-Verschlüssen",
+      bauteil: "Zungenverschluss – optimiertes Stellsystem/HRS",
+      stand: "B70 (29.07.2022)",
+      abschnitte: [
+        { name: "Allgemeines / Prüfpunkte", items: [
+          {nr:1, text:"Vorgeschriebene Anzugsdrehmomente der selbstsichernden Muttern eingehalten? (M16=140 Nm, M20=290 Nm, M24=500 Nm)", einbau:true},
+          {nr:2, text:"Abdeckhauben (Verschlussfach/-schwelle, BKL 80, Antriebe, Zungenprüfkontakte) vorhanden und richtig gesichert?", einbau:true},
+          {nr:3, text:"Verschlussfächer/-schwellen sauber und gut entwässert?", einbau:true},
+          {nr:4, text:"Bolzen der Prüferstangen nicht ausgeschlagen/festgerostet? (entfällt bei neuer Bauart mit Sechskant-Ösen)", einbau:true},
+          {nr:5, text:"Ist die Durchfahrrille ≥ 58 mm (kleinster Abstand abliegende Zunge–Backenschiene)?", abnahme:true, einbau:true},
+          {nr:6, text:"Beträgt die Zungenrestkraft ≤ 1 kN (gemessen am Spitzenverschluss, Antrieb nicht auffahrbar)?", abnahme:true, einbau:true},
+          {nr:7, text:"Liegt der Umstellwiderstand von Zungen bzw. fb-Herzstück unter den Maximal-Vorgaben (Ril 892.02, S.2101)? (nur bei Kraftübertragungsgestänge)", abnahme:true, einbau:true},
+          {nr:8, text:"Sind Zungen im Wurzelbereich freigängig (Abstand Zungenfuß–Gleitfläche > 0,1 mm)?", einbau:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9302A20",
+      titel: "Weichen mit DB Einheitsverschlüssen EVZ, EVH und EBV",
+      bauteil: "Zungenverschluss – DB-Einheitsverschluss EVZ/EVH/EBV",
+      stand: "B76 (28.07.2025)",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Schieberstange, Zungenkloben mit Klammer/Stück reinigen und leicht schmieren (ohne ASV).", f:[3,6,6,12,12]},
+          {nr:2, text:"Bei automatischer Schmiervorrichtung (ASV): Schmierkartusche austauschen.", f:[12,12,12,12,"-"]},
+          {nr:3, text:"Stellsystem, Übertragungsgestänge, Bolzen schmieren (entfällt bei schmierungsfreiem Gestänge).", f:[6,6,6,12,12]},
+          {nr:4, text:"Lagerstellen der Winkelhebel schmieren (entfällt bei schmierungsfreiem Gestänge).", f:[6,6,6,12,12]}
+        ]},
+        { name: "2. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:5, text:"Abdeckhauben vorhanden, unbeschädigt, ggf. mit Federsteckern gesichert?", f:[3,6,6,12,12], abnahme:true, einbau:true},
+          {nr:6, text:"Verschlussfächer/-schwellen sauber und gut entwässert?", f:[3,6,6,12,12], einbau:true},
+          {nr:7, text:"Alle Gleitstühle gereinigt und geschmiert bzw. geölt?", f:[3,6,6,12,12], einbau:true},
+          {nr:8, text:"Läuft die Schieberstange mit der Verschlussklinke in einer Flucht?", f:[6,12,24,36,36], einbau:true},
+          {nr:9, text:"Lagereisen für Antrieb/Zungenprüfer/Winkelhebel flächig mit Schotter unterfüttert?", f:[3,6,12,24,"-"], abnahme:true, einbau:true},
+          {nr:10, text:"Zungenkloben/Verschlussstück/Stangen mit ausreichendem Abstand zur Schwelle (kein Berühren beim Umstellen)?", f:[6,12,24,36,36], einbau:true},
+          {nr:11, text:"Zungen im Wurzelbereich freigängig (Abstand > 0,1 mm)?", einbau:true},
+          {nr:12, text:"Prüfung Verschlussplatten (unbeschädigt, 3 Befestigungsschrauben fest)? (bei bewegl. Herzstückspitze)", f:[3,6,6,12,"-"], abnahme:true, einbau:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9302A21",
+      titel: "Weichen mit wartungsarmen Klammer-/Weichenendverschlüssen WKV/WEV (CDP)",
+      bauteil: "Zungenverschluss – wartungsarm WKV/WEV (CDP)",
+      stand: "B76 (28.07.2025)",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Schieberstange, Zungenkloben mit Klammer/Stück ggf. reinigen und leicht schmieren.", f:[3,6,6,12,12]},
+          {nr:2, text:"Stellsystem, Übertragungsgestänge, Bolzen schmieren (entfällt bei schmierungsfreiem Gestänge).", f:[6,6,6,12,12]},
+          {nr:3, text:"Lagerstellen der Winkelhebel schmieren (entfällt bei schmierungsfreiem Gestänge).", f:[6,6,6,12,12]}
+        ]},
+        { name: "2. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:4, text:"Abdeckhauben vorhanden, unbeschädigt, ggf. mit Federsteckern gesichert?", f:[3,6,6,12,12], abnahme:true, einbau:true},
+          {nr:5, text:"Verschlussfächer/-schwellen sauber und gut entwässert?", f:[3,6,6,12,12], einbau:true},
+          {nr:6, text:"Alle Gleitstühle gereinigt und geschmiert bzw. geölt?", f:[3,6,6,12,12], einbau:true},
+          {nr:7, text:"Läuft die Schieberstange mit der Verschlussklinke in einer Flucht?", f:[6,12,24,36,36], einbau:true},
+          {nr:8, text:"Lagereisen für Antrieb/Zungenprüfer/Winkelhebel flächig mit Schotter unterfüttert?", f:[3,6,12,24,"-"], abnahme:true, einbau:true},
+          {nr:9, text:"Zungenkloben/Verschlussstück/Stangen mit ausreichendem Abstand zur Schwelle?", f:[6,12,24,36,36], einbau:true},
+          {nr:10, text:"Zungen im Wurzelbereich freigängig (Abstand > 0,1 mm)?", einbau:true},
+          {nr:11, text:"Ist die Durchfahrrille ausreichend groß? (≥58mm Zugweichen, ≥64mm S49-190 abzw., ≥50mm nur Rangieren)", f:[6,12,12,12,24], abnahme:true, einbau:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9302A25",
+      titel: "Weichen mit Klinkenverschluss CKA 12 / CKA 13 und CKA 15 (Siemens Schweiz AG)",
+      bauteil: "Zungenverschluss – Klinkenverschluss CKA",
+      stand: "B76 (28.07.2025)",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Schieberstange, Zungenkloben mit Klinke/Stück ggf. reinigen und leicht schmieren (ohne ASV).", f:[3,6,6,12,12]},
+          {nr:2, text:"Bei ASV: Schmierkartusche austauschen.", f:[12,12,12,12,"-"]},
+          {nr:3, text:"Stellsystem, Übertragungsgestänge, Bolzen schmieren (entfällt bei schmierungsfreiem Gestänge).", f:[6,6,6,12,12]},
+          {nr:4, text:"Lagerstellen der Winkelhebel schmieren (entfällt bei schmierungsfreiem Gestänge).", f:[6,6,6,12,12]}
+        ]},
+        { name: "2. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:5, text:"Abdeckhauben vorhanden, unbeschädigt, ggf. mit Federsteckern gesichert?", f:[3,6,6,12,12], abnahme:true, einbau:true},
+          {nr:6, text:"Verschlussfächer/-schwellen sauber und gut entwässert?", f:[3,6,6,12,12], einbau:true},
+          {nr:7, text:"Alle Gleitstühle gereinigt und geschmiert bzw. geölt?", f:[3,6,6,12,12], einbau:true},
+          {nr:8, text:"Läuft die Schieberstange mit der Verschlussklinke in einer Flucht?", f:[6,12,24,36,36], einbau:true},
+          {nr:9, text:"Lagereisen für Antrieb/Zungenprüfer/Winkelhebel flächig mit Schotter unterfüttert?", f:[3,6,12,24,"-"], abnahme:true, einbau:true},
+          {nr:10, text:"Zungenkloben/Verschlussstück/Stangen mit ausreichendem Abstand zur Schwelle?", f:[6,12,24,36,36], einbau:true},
+          {nr:11, text:"Zungen im Wurzelbereich freigängig (Abstand > 0,1 mm)?", einbau:true},
+          {nr:12, text:"Prüfung Verschlussplatten (bei beweglicher Herzstückspitze)?", f:[3,6,6,12,"-"], abnahme:true, einbau:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9302A36",
+      titel: "Zungenrollvorrichtungen",
+      bauteil: "Übertragungsteile – Zungenrollvorrichtung (ZRV)",
+      stand: "B54 (01.07.2009)",
+      abschnitte: [
+        { name: "1. Allgemeines", items: [
+          {nr:1, text:"Beurteilung der Wirksamkeit: keine Schleifspuren an abliegender Zunge, Weiche läuft ohne sichtbare Behinderung um (Umstellwiderstand 1000–3500 N je nach Zweiggleisradius)?", f:[12,"-","-",6,18], abnahme:true},
+          {nr:2, text:"Beurteilung Wartungszustand: Rollen frei von Schmutz/Rieselgut, keine Beschädigungen (Flachstellen, ausgeschlagene Lager)?", f:[12,"-","-",6,18], abnahme:true},
+          {nr:3, text:"Regulierungsbedarf: anliegende Zunge liegt auf Gleitstühlen auf, abliegende Zunge frei (Luftspalt 1–4mm, max. 3mm an Nachbarschwellen)?", f:[12,"-","-",6,18], abnahme:true},
+          {nr:4, text:"Sind die freiliegenden Rollen drehbar? (Austroroll: nur bei Umstellung erkennbar)", f:[12,"-","-",6,18], abnahme:true}
+        ]},
+        { name: "2. Zungenrollvorrichtungen", items: [
+          {nr:5, text:"Sind alle Schrauben der Rollvorrichtungen fest angezogen?", f:[12,"-","-",6,18], abnahme:true}
+        ]},
+        { name: "3. Abnahme-/Umbauprüfung", items: [
+          {nr:6, text:"Sind alle ZRV entsprechend Anordnungszeichnungen für den Weichentyp vollständig vorhanden?", abnahme:true},
+          {nr:7, text:"Sind die ZRV nach der \"Technischen Anweisung für Einbau und Instandhaltung\" montiert?", abnahme:true}
+        ]}
+      ]
+    }
+  ];
+
+  function fmtFreq(v){
+    if (v === undefined || v === null) return '';
+    return v;
+  }
+
+  function renderList(filter){
+    var container = document.getElementById('mbListItems');
+    container.innerHTML = '';
+    var q = (filter || '').toLowerCase();
+    merkblaetter.forEach(function(mb, idx){
+      var hay = (mb.vordruck + ' ' + mb.titel + ' ' + mb.bauteil).toLowerCase();
+      if (q && hay.indexOf(q) === -1) return;
+      var div = document.createElement('div');
+      div.className = 'mb-item';
+      div.setAttribute('data-idx', idx);
+      div.innerHTML = '<span class="vnr">' + mb.vordruck + '</span>' + mb.titel;
+      div.addEventListener('click', function(){
+        document.querySelectorAll('.mb-item').forEach(function(el){ el.classList.remove('active'); });
+        div.classList.add('active');
+        renderDetail(idx);
+      });
+      container.appendChild(div);
+    });
+  }
+
+  function renderDetail(idx){
+    var mb = merkblaetter[idx];
+    var html = '<h3>' + mb.titel + '</h3>';
+    html += '<div class="mb-meta">Vordruck ' + mb.vordruck + ' &middot; Bauteil: ' + mb.bauteil + ' &middot; Stand: ' + mb.stand + '</div>';
+    mb.abschnitte.forEach(function(abschnitt){
+      html += '<div class="mb-abschnitt">' + abschnitt.name + '</div>';
+      html += '<table class="mb-table"><tr><th class="mb-nr">Nr.</th><th>Tätigkeit / Prüfpunkt</th>';
+      freqCols.forEach(function(c){ html += '<th class="mb-freq" title="' + freqColsFull[c] + '">' + c + '</th>'; });
+      html += '<th class="mb-mark">Abn.</th><th class="mb-mark">Einb.</th></tr>';
+      abschnitt.items.forEach(function(it){
+        html += '<tr><td class="mb-nr">' + it.nr + '</td><td>' + it.text + '</td>';
+        freqCols.forEach(function(c, i){
+          html += '<td class="mb-freq">' + (it.f ? fmtFreq(it.f[i]) : '') + '</td>';
+        });
+        html += '<td class="mb-mark">' + (it.abnahme ? '✕' : '') + '</td>';
+        html += '<td class="mb-mark">' + (it.einbau ? '✕' : '') + '</td></tr>';
+      });
+      html += '</table>';
+    });
+    document.getElementById('mbDetail').innerHTML = html;
+  }
+
+  document.getElementById('mbSearch').addEventListener('input', function(e){
+    renderList(e.target.value);
+  });
+
+  renderList('');
+  if (merkblaetter.length) {
+    document.querySelector('.mb-item').classList.add('active');
+    renderDetail(0);
+  }
+})();
+</script>
+
+</body>
+</html>

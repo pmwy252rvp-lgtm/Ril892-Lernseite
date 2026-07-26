@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Ril 892 – Stromversorgung</title>
+<style>
+  :root{
+    --bg:#0f1720; --panel:#182432; --panel2:#1f2e40;
+    --accent:#e2001a; --accent2:#ff6b6b; --text:#e8edf3; --muted:#9fb0c3;
+    --ok:#2ecc71; --warn:#f4b400; --line:#33465c;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);}
+  header{background:linear-gradient(135deg,#1a2636,#0f1720);padding:20px 28px;border-bottom:3px solid var(--accent);}
+  header a.back{color:var(--accent2);font-size:12px;text-decoration:none;}
+  header h1{margin:6px 0 0;font-size:22px;}
+  header p{margin:4px 0 0;color:var(--muted);font-size:13px;}
+  nav{display:flex;gap:6px;flex-wrap:wrap;background:var(--panel);padding:10px 28px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10;}
+  nav button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer;}
+  nav button.active{background:var(--accent);border-color:var(--accent);}
+  main{padding:22px 28px 60px;max-width:1100px;margin:0 auto;}
+  .view{display:none;}
+  .view.active{display:block;}
+  h2{border-left:4px solid var(--accent);padding-left:10px;}
+  h3{color:var(--accent2);font-size:15px;margin-top:26px;}
+  .hint{color:var(--muted);font-size:13px;}
+  /* Mindmap */
+  .branch{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:10px;overflow:hidden;}
+  .branch-head{padding:12px 16px;cursor:pointer;font-weight:600;display:flex;justify-content:space-between;align-items:center;}
+  .branch-head:hover{background:var(--panel2);}
+  .branch-body{display:none;padding:0 16px 14px;color:var(--muted);font-size:13.5px;line-height:1.6;}
+  .branch.open .branch-body{display:block;}
+  .branch.open .arrow{transform:rotate(90deg);}
+  .arrow{transition:transform .15s;color:var(--accent);}
+  .branch-body ul{margin:6px 0;padding-left:18px;}
+  .branch-body li{margin-bottom:4px;}
+  .tag{display:inline-block;background:var(--panel2);color:var(--accent2);font-size:11px;padding:1px 7px;border-radius:8px;margin-right:5px;}
+  /* Checkliste */
+  .step{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:10px 14px;margin-bottom:8px;cursor:pointer;font-size:13.5px;}
+  .step.done{border-left-color:var(--ok);opacity:.6;text-decoration:line-through;}
+  .step b{color:var(--accent2);text-decoration:none;display:inline;}
+  .step.done b{color:var(--ok);}
+  .steps-group{margin-top:18px;}
+  /* Kennzahlen tables */
+  table{width:100%;border-collapse:collapse;margin:10px 0 20px;font-size:13px;}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;}
+  th{background:var(--panel2);color:var(--accent2);}
+  tr:nth-child(even){background:#151f2b;}
+  .kbox{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin-bottom:18px;}
+  /* Merkblatt-Katalog */
+  #mbSearch{width:100%;padding:10px 14px;font-size:14px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);margin-bottom:14px;}
+  .mb-list{display:grid;gap:8px;margin-bottom:20px;}
+  .mb-item{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer;}
+  .mb-item:hover{border-color:var(--accent);}
+  .mb-item .mid{color:var(--accent2);font-size:11px;}
+  .mb-item .mtitle{font-weight:600;font-size:14px;}
+  .mb-detail{background:var(--panel);border:1px solid var(--accent);border-radius:10px;padding:16px 20px;}
+  .mb-mark{text-align:center;width:70px;}
+  .mb-mark.on{color:var(--ok);font-weight:700;}
+  .close-detail{float:right;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:4px 10px;cursor:pointer;}
+</style>
+</head>
+<body>
+<div id="pwGate" style="position:fixed;inset:0;background:#0f1720;color:#e8edf3;display:flex;align-items:center;justify-content:center;z-index:99999;font-family:'Segoe UI',Arial,sans-serif;">
+  <div style="background:#182432;border:1px solid #33465c;border-radius:12px;padding:28px 32px;max-width:320px;width:90%;text-align:center;">
+    <h2 style="margin:0 0 14px;font-size:17px;">Zugang geschützt</h2>
+    <input id="pwInput" type="password" placeholder="Passwort" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid #33465c;background:#1f2e40;color:#e8edf3;font-size:14px;margin-bottom:10px;box-sizing:border-box;" onkeydown="if(event.key==='Enter')checkPw()">
+    <button onclick="checkPw()" style="width:100%;padding:10px;border-radius:8px;border:none;background:#e2001a;color:#fff;font-size:14px;cursor:pointer;">Öffnen</button>
+    <p id="pwError" style="color:#ff6b6b;font-size:12px;margin:10px 0 0;display:none;">Falsches Passwort.</p>
+  </div>
+</div>
+<script>
+(function(){
+  var ok = localStorage.getItem('ril892auth') === 'ok';
+  if(ok){
+    var g=document.getElementById('pwGate');
+    if(g) g.style.display='none';
+  }
+  window.checkPw = function(){
+    var v = document.getElementById('pwInput').value;
+    if(v === '1234'){
+      localStorage.setItem('ril892auth','ok');
+      document.getElementById('pwGate').style.display='none';
+    } else {
+      document.getElementById('pwError').style.display='block';
+    }
+  };
+})();
+</script>
+
+
+<header>
+  <a class="back" href="ril892_zentrum.html">← Zurück zum Hub</a>
+  <h1>Ril 892 — Stromversorgung</h1>
+  <p>892.9320 Anhang 20 Merk-/Messblätter (Netzersatz, Batterien, Diesel-Generatoren, Umformer, Brennstoffzellensysteme). Keine eigene Grundsätze-Datei — Struktur folgt der Anhang-20-Gliederung nach Technikart.</p>
+</header>
+
+<nav>
+  <button class="active" data-view="mindmap">Mindmap Technikarten</button>
+  <button data-view="checkliste">Checkliste: Kapazitätsprobe Batterie</button>
+  <button data-view="kennzahlen">Kennzahlen &amp; Grenzwerte</button>
+  <button data-view="katalog">Merkblätter (892.9320)</button>
+</nav>
+
+<main>
+
+  <!-- MINDMAP -->
+  <section id="mindmap" class="view active">
+    <h2>Mindmap — Technikarten der Stromversorgung (892.9320 Anhang 20)</h2>
+    <p class="hint">Klick auf einen Ast zum Auf-/Zuklappen. Sechs Technikarten: allgemeine Stromversorgungsanlage (Netz), Batterie/Netzersatz, Diesel-Generator, rotierende Umformer (ständig/nicht ständig), Brennstoffzellensysteme.</p>
+
+    <div class="branch open">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>1. Allgemeine Stromversorgungsanlage (SV) — 892.9320A10</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <p>Grundmerkblatt, auf das viele andere Technikarten (Brennstoffzellen, Diesel-Generatoren, Umformer) für ihre Schaltschrank-/Funktionsprüfungs-Anteile verweisen.</p>
+        <ul>
+          <li><b>Räume:</b> Reinigung, Lüftungs-/Klimaanlagen-Funktion, Schutz gegen Fremdkörper/Tiere an Lüftungsöffnungen.</li>
+          <li><b>Schaltschränke:</b> Reinigung, Abdeckungen/Schutzgehäuse, Anschlüsse/Klemmverbindungen, Lüfter, Kontrollinstrumente.</li>
+          <li><b>Messungen &amp; Funktionsprüfung:</b> nach Messblatt V12 „Funktionsprüfung", Netzmessung nach Messblatt V11, wiederkehrende Prüfung der Schutzmaßnahmen.</li>
+          <li><b>Alterungsmanagement:</b> Ersatzstoffe (Elektrolyt-Kondensatoren) fristgemäß elektrisch beanspruchen oder austauschen; Leistungskondensatoren präventiv nach 15 Jahren tauschen.</li>
+          <li><b>Sonderregime SV-Anlagen &gt;15 Jahre:</b> zusätzliche IH-Maßnahmen (Ersatzstoff-/Komponentenprüfung).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>2. Batterie und Batterieanlagen — 892.9320A20</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <p>Gültig für stationäre Bleibatterien. Kernprüfungen: Batterieinspektion (V21) und Kapazitätsprobe (V22) — siehe Checkliste-Tab.</p>
+        <ul>
+          <li><b>Wartung:</b> Batterieanlagen reinigen, Polklemmen behandeln.</li>
+          <li><b>Inspektion:</b> Warn-/Hinweisschilder, Lüftungsöffnungen, Filtermatten (Braun-/Schwarzfärbung → sofort tauschen, sonst präventiv alle 24 Monate), Säureauffangwannen, Zustand einzelner Batterien.</li>
+          <li><b>Messen &amp; Erproben:</b> Ladeerhaltungsspannung, Säuredichte (mind. 25 % der Zellen), Kapazitätsprobe alle 12 Monate.</li>
+          <li><b>Rekombinatoren</b> (z.B. AquaGen): bei Verfärbung am Paladiumstab sofort austauschen, nur senkrecht ablegen.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>3. Stationäre Diesel-Generatoren — 892.9320A30</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li>Örtliche Vorgehensweise zur zeitnahen Treibstoffbeschaffung muss ausgehängt sein.</li>
+          <li>Sichtprüfung: Schutzvorrichtungen, Schutzgehäuse, Maschinensätze, Kraftstoffleitungen, Treibstoff/Schmieröl/Kühlwasser ausreichend.</li>
+          <li>Maschinentechnische Inspektion durch autorisierte Stelle (z.B. TÜV) erforderlich.</li>
+          <li>Nach Instandsetzung: Zusammenspiel mit Stromversorgung nach Ril 892.9320V12 prüfen.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>4. Rotierende Umformer — 892.9320A50 (ständig) / A60 (nicht ständig)</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li>Identischer Prüfkatalog für beide Bauformen (Schleifringe/Kollektoren/Bürsten, Lager, Kupplung, Anschlüsse) — <b>nur die Fristen unterscheiden sich massiv</b>: ständig rotierend 6/12/24 Monate, nicht ständig rotierend 24/48 Monate (deutlich seltener, da nicht dauerhaft in Betrieb).</li>
+          <li>Sicht- und Hörprüfung: übermäßige Erwärmung, kratzendes/schabendes Geräusch, heller Pfeifton oder rasselnder Lauf sind Mangelindizien.</li>
+          <li>Zeitrelais/Zeitstufen nach Planwerk mit Stoppuhr überprüfen.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>5. Stationäre Brennstoffzellensysteme — 892.9320A70</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <p>Neueste Technikart in Anhang 20 (Wasserstoff-/Methanol-basierte Netzersatzanlagen). Verweist für allgemeine Schrank-/SV-Tätigkeiten auf A10, für Batterieschrank auf A20.</p>
+        <ul>
+          <li><b>Außenanlage:</b> Rückkühler (Leckagen, Ventilatorantrieb), Schutztüren Brennstoffbevorratung/Gasanlage, Ausbläser auf Durchgängigkeit.</li>
+          <li><b>Brennstoffzellenschrank:</b> Luftfiltereinsätze Reaktionsluftfilter (12 Mon.), Filtermatten Schrankinnenzirkulation (Verfärbung → sofort, sonst 24 Mon.), Kühlmittelstand/-prüfung je Modul.</li>
+          <li><b>Brennstoffzellenmodule:</b> Dichtheitsmessung, Sicherheitsventil-, Strömungswächter- und Temperaturschalter-Prüfung (jeweils nach Herstellervorgaben, Bem. 2 = Prüfung durch qualifizierte Dritte).</li>
+          <li><b>Brennstoffspeicher/Druckanlage:</b> Methanolspeicher (Leckagen, Füllstand) oder Druckgasspeicher — Druckbehälter-Prüfregime nach TRBS 1201 Teil 2 und DVS 0221 (siehe Kennzahlen-Tab).</li>
+          <li><b>Weitere Komponenten:</b> Wasserstoffsensor-Kalibrierung, Rauchmelder mit Testrauch, Umgebungssensoren, Heizungen (nur Innenbereich-Anlagen für Sensoren/Rauchmelder).</li>
+        </ul>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- CHECKLISTE -->
+  <section id="checkliste" class="view">
+    <h2>Checkliste — Kapazitätsprobe Batterie (892.9320V22)</h2>
+    <p class="hint">Kernprüfung zur Beurteilung der Batteriereserve. Klick auf einen Schritt zum Abhaken.</p>
+
+    <div class="steps-group">
+      <h3>Vorbereitung</h3>
+      <div class="step" onclick="toggleStep(this)"><b>1.</b> Prüfen: Kapazitätsprobe ist alle 12 Monate durchzuführen.</div>
+      <div class="step" onclick="toggleStep(this)"><b>2.</b> Ausschlüsse prüfen: nicht gefordert bei Starterbatterien von Diesel-Generatoren, Batterien mit Reservezeit &lt; 30 min, oder Anlagen mit zyklischer Belastung.</div>
+    </div>
+
+    <div class="steps-group">
+      <h3>Durchführung</h3>
+      <div class="step" onclick="toggleStep(this)"><b>3.</b> Dauer der Kapazitätsprobe: mindestens 1/3 der Batteriereservezeit, aber nicht &lt; 30 Minuten.</div>
+      <div class="step" onclick="toggleStep(this)"><b>4.</b> Mindestens 2 Zeitintervalle dokumentieren.</div>
+      <div class="step" onclick="toggleStep(this)"><b>5.</b> Messergebnisse zusammen mit den Ergebnissen aus der Batterieinspektion (V21) dokumentieren und bewerten.</div>
+    </div>
+
+    <div class="steps-group">
+      <h3>Beurteilung Entladeschlussspannung</h3>
+      <div class="step" onclick="toggleStep(this)"><b>6.</b> &lt; 1,90 V pro Zelle nach 25 % der ursprünglichen Batteriereservezeit → Batterie umgehend austauschen.</div>
+      <div class="step" onclick="toggleStep(this)"><b>7.</b> 1,90–1,93 V pro Zelle nach 25 % der ursprünglichen Batteriereservezeit → Batterie zum Austausch vorsehen, spätestens im Folgejahr austauschen.</div>
+    </div>
+
+    <div class="steps-group">
+      <h3>Abschluss</h3>
+      <div class="step" onclick="toggleStep(this)"><b>8.</b> Dokumentation mit Netzwiederkehr beenden.</div>
+      <div class="step" onclick="toggleStep(this)"><b>9.</b> Sicherstellen, dass die Batterie durch den Gleichrichter wieder geladen wird.</div>
+    </div>
+  </section>
+
+  <!-- KENNZAHLEN -->
+  <section id="kennzahlen" class="view">
+    <h2>Kennzahlen &amp; Grenzwerte</h2>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Legende Merkblatt-Katalog</h3>
+      <table>
+        <tr><th>Spalte</th><th>Bedeutung</th></tr>
+        <tr><td>§28 / §29 / §30</td><td>Instandhaltungsfrist (Monate) je Arbeitsverantwortlichem — Absatz-Nr. nach Ril 892.0103</td></tr>
+        <tr><td>ALV</td><td>Frist bei "Arbeiten lassen vor Ort" (Absatz 40)</td></tr>
+        <tr><td>Abn./Umb.</td><td>Abnahme- bzw. Umbauprüfung (einmalig nach Montage/Instandsetzung)</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Batterie — Entladeschlussspannung &amp; Fristen (892.9320A20/V21/V22)</h3>
+      <table>
+        <tr><th>Prüfgröße</th><th>Wert</th></tr>
+        <tr><td>Entladeschlussspannung nach 25 % Reservezeit — Austausch umgehend</td><td>&lt; 1,90 V/Zelle</td></tr>
+        <tr><td>Entladeschlussspannung nach 25 % Reservezeit — Austausch spätestens Folgejahr</td><td>1,90 – 1,93 V/Zelle</td></tr>
+        <tr><td>Kapazitätsprobe: Intervall / Mindestdauer</td><td>alle 12 Mon. / ≥ 1/3 Reservezeit, nicht &lt; 30 Min.</td></tr>
+        <tr><td>Säuredichte-Messung (Referenzzellen)</td><td>mind. 25 % der Zellen/Blöcke, alle 6 Monate</td></tr>
+        <tr><td>Säuredichte bei zyklischer Belastung (z.B. BÜSA)</td><td>alle 12 Monate, alle Zellen/Blöcke</td></tr>
+        <tr><td>Filtermatten Batterieraum — präventiver Tausch</td><td>alle 24 Monate (sofort bei Braun-/Schwarzfärbung)</td></tr>
+        <tr><td>Säurestand offene Batterien / geschlossene Batterien</td><td>alle 2 Monate / alle 6 Monate prüfen</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Stromversorgung allgemein — Bauteil-Lebensdauer (892.9320A10)</h3>
+      <table>
+        <tr><th>Bauteil</th><th>Frist/Hinweis</th></tr>
+        <tr><td>Leistungskondensatoren (SV-Komponenten)</td><td>präventiver Austausch nach 15 Jahren; alternativ jährliche Funktionsprüfung</td></tr>
+        <tr><td>Herstellerempfehlung Stromversorgungskomponenten allgemein</td><td>Ersatz nach 25 Jahren</td></tr>
+        <tr><td>Wiederkehrende Prüfung Schutzmaßnahmen</td><td>alle 48 Monate (Vordrucke Ril 954.0102V01/V02)</td></tr>
+        <tr><td>Sonderregime</td><td>zusätzliche IH-Maßnahmen ab 15 Jahren Anlagenalter</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Rotierende Umformer — Fristenvergleich</h3>
+      <table>
+        <tr><th>Prüfung</th><th>Ständig rotierend (A50)</th><th>Nicht ständig rotierend (A60)</th></tr>
+        <tr><td>Maschinensatz reinigen / Schmierstellen abschmieren</td><td>12 / 6 Monate</td><td>48 / 48 Monate</td></tr>
+        <tr><td>Sicht-/Hörprüfung (Schutzvorrichtungen, Lager, Bürsten etc.)</td><td>6 Monate</td><td>24 Monate</td></tr>
+        <tr><td>Zeitrelais/Zeitstufen mit Stoppuhr prüfen</td><td>24 Monate</td><td>24 Monate</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Brennstoffzellensysteme — Druckbehälter-Prüfregime</h3>
+      <table>
+        <tr><th>Prüfung</th><th>Regelwerk</th><th>Frist</th></tr>
+        <tr><td>Leckageprüfung geschraubte/gepresste Verbindungen</td><td>DVS 0221 Tabelle 2</td><td>12 Monate</td></tr>
+        <tr><td>Druckanlagenüberprüfung fest installierte Druckrohrleitungen</td><td>DVS 0221 Tabelle 2</td><td>60 Monate</td></tr>
+        <tr><td>„Äußere Prüfung" Druckbehälter</td><td>TRBS 1201 Teil 2</td><td>24 Monate</td></tr>
+        <tr><td>„Innere Prüfung" Druckbehälter</td><td>TRBS 1201 Teil 2</td><td>60 Monate</td></tr>
+        <tr><td>„Festigkeitsprüfung" Druckbehälter</td><td>TRBS 1201 Teil 2</td><td>120 Monate</td></tr>
+      </table>
+      <p class="hint">Bem. 1 = Kalibrierung nur durch akkreditierte Stelle; Bem. 2 = Prüfung durch ausreichend qualifizierte Dritte (Herstellervorgaben).</p>
+    </div>
+  </section>
+
+  <!-- KATALOG -->
+  <section id="katalog" class="view">
+    <h2>Merkblatt-Katalog — 892.9320 Anhang 20</h2>
+    <input id="mbSearch" type="text" placeholder="Suche nach Titel, Vordruck-Nr. oder Stichwort…" oninput="renderMbList()">
+    <div id="mbList" class="mb-list"></div>
+    <div id="mbDetail"></div>
+  </section>
+
+</main>
+
+<script>
+function toggleBranch(el){ el.parentElement.classList.toggle('open'); }
+function toggleStep(el){ el.classList.toggle('done'); }
+
+document.querySelectorAll('nav button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.view).classList.add('active');
+  });
+});
+
+const freqCols = ["28","29","30","alv"];
+const freqColsFull = {"28":"§28 (Mon.)","29":"§29 (Mon.)","30":"§30 (Mon.)","alv":"ALV (Mon.)"};
+
+const merkblaetter = [
+{
+  id:"A10", title:"Merkblatt Stromversorgung",
+  bemerkung:"Grundmerkblatt für allgemeine SV-Anlagen, Räume, Schaltschränke, Messungen. Referenzdokument für andere Technikarten dieser Baugruppe.",
+  abnahme:true,
+  items:[
+    {t:"Räume der Stromversorgungsanlage reinigen (Spinnenweben entfernen, Boden feucht wischen)", f:[12,12,12,null]},
+    {t:"Schaltschränke innen/außen von Staub und Verschmutzungen reinigen (Staubsauger mit geeignetem Saugrohr)", f:[24,24,24,null]},
+    {t:"Lüftungs- und Klimaanlagen in Räumen der SV auf Funktionsfähigkeit prüfen", f:[12,12,12,"X"]},
+    {t:"Wurde die Wartung der Klima-/Lüftungsanlage im turnusmäßigen Rhythmus durchgeführt?", f:[12,12,12,"X"]},
+    {t:"Lüftungsöffnungen frei, Schutzkonstruktionen gegen Fremdkörper/Tiere (Gitter, Lamellen) vorhanden?", f:[12,12,12,null]},
+    {t:"Überprüfung der Filtermatten auf Verunreinigungen (siehe Merkblatt Batterie A20 für Batterieanlagen)", f:[12,12,12,"X"]},
+    {t:"Alle relevanten Unterlagen der SV-Anlage vorhanden, vollständig, aktuell? (Planverzeichnis, Übersichtsplan, Schaltpläne, Erdungsplan u.a.)", f:[24,24,24,"X"]},
+    {t:"Abdeckungen oder Schutzgehäuse beschädigt oder defekt?", f:[12,12,12,"X"]},
+    {t:"Anschlüsse, Schraub- und Klemmverbindungen in ordnungsgemäßem Zustand und fest?", f:[12,12,12,"X"]},
+    {t:"Verschmutzungen, Oxidation, Schmorstellen oder Isolationsbrüche an Kabeln/Leitungen/Adern vorhanden?", f:[12,12,12,"X"]},
+    {t:"Alle Lüfter der Stromversorgung (Schränke, Komponenten) auf Funktionsfähigkeit geprüft?", f:[12,12,12,"X"]},
+    {t:"Kontrollinstrumente (Lampen, Display etc.) funktionsfähig, Anzeigen entsprechen aktuellem Anlagenzustand?", f:[12,12,12,"X"]},
+    {t:"Funktionsprüfung der Stromversorgung nach Messblatt V12 durchgeführt, Ergebnisse gegen Abnahme-Messblätter bewertet?", f:[3,3,3,"X"]},
+    {t:"Netze nach Messblatt V11 gemessen und dokumentiert?", f:[12,12,12,"X"]},
+    {t:"Wiederkehrende Prüfung der Schutzmaßnahmen gemäß Vordrucken Ril 954.0102V01/V02 durchgeführt?", f:[48,48,48,"X"]},
+    {t:"Komponenten- und Schranklüfter innerhalb der vorgegebenen Frist ausgetauscht?", f:[null,null,null,"X"]},
+    {t:"Batterie für Echtzeituhren in Anlagen mit Kartenträgersteuerung fristgemäß getauscht?", f:[null,null,null,"X"]},
+    {t:"Funktionsfähigkeit gelagerter Ersatzstoffe (z.B. Elektrolyt-Kondensatoren) langfristig sichergestellt (elektrisch beanspruchen oder nach Verfalldatum tauschen)?", f:[null,null,null,"X"]},
+    {t:"SV-Anlagen älter 15 Jahre: Ersatzstoffe gemäß Stückliste vollständig geprüft (ALV legt bei fehlender Stückliste fest)?", f:[12,12,12,"X"]},
+    {t:"Leistungskondensatoren in SV-Komponenten präventiv nach 15 Jahren ausgetauscht (sonst jährliche Funktionsprüfung)?", f:[180,180,180,"X"]},
+    {t:"Abnahme-/Umbauprüfung: Ausgangswerte in Messblättern V11/V12 eingetragen, Anschluss für mobiles NEA geprüft?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A20", title:"Merkblatt Batterie und Batterieanlagen",
+  bemerkung:"Gültig für stationäre Bleibatterien. Siehe Checkliste-Tab für die Kapazitätsprobe.",
+  abnahme:true,
+  items:[
+    {t:"Erste-Hilfe-Ausrüstung (z.B. Augenspülung) vor Arbeitsbeginn auf Brauchbarkeit/Vollständigkeit prüfen", f:[6,6,6,"X"]},
+    {t:"Batterieanlagen reinigen und Polklemmen behandeln", f:[12,12,12,null]},
+    {t:"Warn- und Hinweisschilder gemäß Abnahmedokumentation vorhanden?", f:[12,12,12,"X"]},
+    {t:"Betriebsanweisung „Arbeiten an stationären Batterien” vorhanden?", f:[12,12,12,"X"]},
+    {t:"Lüftungsöffnungen innen/außen frei, Schutzkonstruktionen gegen Fremdkörper/Tiere vorhanden?", f:[12,12,12,null]},
+    {t:"Filtermatten kontrollieren — Braun-/Schwarzfärbung erfordert sofortigen Austausch", f:[3,3,3,null]},
+    {t:"Filtermatten unabhängig von Verfärbung präventiv alle 24 Monate tauschen (im Messblatt Batterieinspektion dokumentieren)", f:[24,24,24,null]},
+    {t:"Besichtigung von Batterieschränken/-gestellen — Mängel umgehend beseitigen", f:[12,12,12,"X"]},
+    {t:"Säureauffangwannen prüfen — Mängel umgehend beseitigen", f:[12,12,12,"X"]},
+    {t:"Zustand der einzelnen Batterien besichtigen und im Messblatt V21 dokumentieren", f:[6,6,6,"X"]},
+    {t:"Leitungen und Anschlüsse der Batterieanlage ohne Beschädigungen?", f:[12,12,12,null]},
+    {t:"Anschlüsse der Batterieanlage fest?", f:[12,12,12,null]},
+    {t:"Säurestand an offenen Batterien prüfen, bei Bedarf destilliertes Wasser nachfüllen", f:[2,2,2,null]},
+    {t:"Säurestand an geschlossenen Batterien prüfen, bei Bedarf destilliertes Wasser nachfüllen", f:[6,6,6,null]},
+    {t:"Rekombinatoren (z.B. AquaGen) prüfen — bei Verfärbung am Paladiumstab sofort austauschen, nur senkrecht ablegen", f:[12,12,12,"X"]},
+    {t:"Messwerte pro Zelle/Block im Messblatt V21 vollständig zur Inbetriebnahme (Neu-/Umbau) ausgefüllt?", f:[null,null,null,"X"]},
+    {t:"Messung der Ladeerhaltungsspannung U an jeder Zelle/Block", f:[6,6,6,null]},
+    {t:"Säuredichte an mind. 25 % der Referenzzellen/-blöcke gemessen, Umgebungstemperatur dokumentiert (bei Abweichung: alle Zellen messen)?", f:[6,6,6,null]},
+    {t:"Bei zyklischer Belastung (z.B. BÜSA): Säuredichte alle 12 Monate an allen Zellen/Blöcken gemessen?", f:[12,12,12,null]},
+    {t:"Kapazitätsprobe alle 12 Monate durchgeführt (siehe Checkliste-Tab für Details/Grenzwerte)", f:[12,12,12,"X"]}
+  ]
+},
+{
+  id:"A30", title:"Merkblatt stationäre Diesel-Generatoren",
+  bemerkung:"Kurzes Merkblatt, 7 Prüfpunkte.",
+  abnahme:true,
+  items:[
+    {t:"Örtliche Vorgehensweise zur zeitnahen Treibstoffbeschaffung ausgehängt?", f:[12,12,12,"X"]},
+    {t:"Schutzvorrichtungen in Ordnung?", f:[12,12,12,null]},
+    {t:"Schutzgehäuse, Maschinensätze, Kraftstoffleitungen, Anschlüsse, Schraub-/Klemmverbindungen ohne Beschädigungen?", f:[12,12,12,null]},
+    {t:"Treibstoff, Schmieröl und Kühlwasser ausreichend?", f:[12,12,12,null]},
+    {t:"Verbindungen von Anschlüssen, Kraftstoffleitungen etc. fest?", f:[12,12,12,null]},
+    {t:"Maschinentechnische Inspektion und geforderte Prüfungen von autorisierter Stelle (z.B. TÜV) durchgeführt und gültig bis zum nächsten Termin?", f:[12,12,12,null]},
+    {t:"Nach Instandsetzung: Zusammenspiel mit Stromversorgung gemäß Ril 892.9320V12 geprüft und gemessen?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A50", title:"Merkblatt ständig rotierende Umformer",
+  bemerkung:"Häufigere Fristen als A60 (nicht ständig rotierend), da dauerhaft in Betrieb.",
+  abnahme:true,
+  items:[
+    {t:"Maschinensatz reinigen", f:[12,12,12,null]},
+    {t:"Schmierstellen nach Schmierplan abschmieren", f:[6,6,6,null]},
+    {t:"Schleifringe, Kollektoren, Bürsten, Bürstenhalter und Träger reinigen", f:[12,12,12,null]},
+    {t:"Schutzvorrichtungen in Ordnung?", f:[6,6,6,"X"]},
+    {t:"Schutzgehäuse/Maschinensätze ohne Beschädigungen? Lager und Schwingungsdämpfung in Ordnung?", f:[6,6,6,"X"]},
+    {t:"Wälzlager leichtgängig, Kupplungsteile in Ordnung?", f:[6,6,6,"X"]},
+    {t:"Oberfläche Kollektoren/Schleifringe in Ordnung, kein Bürstenfeuer?", f:[6,6,6,"X"]},
+    {t:"Bürsten leichtgängig, Auflage der Bürste auf gesamter Fläche, Bürstenhalter fest, Länge der Kohlebürsten in Ordnung?", f:[6,6,6,"X"]},
+    {t:"Anschlüsse, Schraub- und Klemmverbindungen intakt und fest?", f:[6,6,6,"X"]},
+    {t:"Beim Laufen des Umformers keine Mängel feststellbar (übermäßige Erwärmung, kratzendes/schabendes Geräusch, Pfeifton, rasselnder Lauf)?", f:[6,6,6,"X"]},
+    {t:"Zeitrelais bzw. Zeitstufen nach Planwerk mit Stoppuhr überprüft?", f:[24,24,24,"X"]},
+    {t:"Nach Instandsetzung: Zusammenspiel mit Stromversorgung nach Messblatt V12 geprüft?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A60", title:"Merkblatt nicht ständig rotierende Umformer",
+  bemerkung:"Identischer Prüfkatalog wie A50, jedoch deutlich längere Fristen (24/48 Monate statt 6/12/24), da nicht dauerhaft in Betrieb.",
+  abnahme:true,
+  items:[
+    {t:"Maschinensatz reinigen", f:[48,48,48,null]},
+    {t:"Schmierstellen nach Schmierplan abschmieren", f:[48,48,48,null]},
+    {t:"Schleifringe, Kollektoren, Bürsten, Bürstenhalter und Träger reinigen", f:[48,48,48,null]},
+    {t:"Schutzvorrichtungen in Ordnung?", f:[24,24,24,"X"]},
+    {t:"Schutzgehäuse/Maschinensätze ohne Beschädigungen? Lager und Schwingungsdämpfung in Ordnung?", f:[24,24,24,"X"]},
+    {t:"Wälzlager leichtgängig, Kupplungsteile in Ordnung?", f:[24,24,24,"X"]},
+    {t:"Oberfläche Kollektoren/Schleifringe in Ordnung, kein Bürstenfeuer?", f:[24,24,24,"X"]},
+    {t:"Bürsten leichtgängig, Auflage der Bürste auf gesamter Fläche, Bürstenhalter fest, Länge der Kohlebürsten in Ordnung?", f:[24,24,24,"X"]},
+    {t:"Anschlüsse, Schraub- und Klemmverbindungen intakt und fest?", f:[24,24,24,"X"]},
+    {t:"Beim Laufen des Umformers keine Mängel feststellbar?", f:[24,24,24,"X"]},
+    {t:"Zeitrelais bzw. Zeitstufen nach Planwerk mit Stoppuhr überprüft?", f:[24,24,24,"X"]},
+    {t:"Nach Instandsetzung: Zusammenspiel mit Stromversorgung nach Messblatt V12 geprüft?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A70", title:"Merkblatt stationäre Brennstoffzellensysteme",
+  bemerkung:"Neueste Technikart (Wasserstoff/Methanol). Verweist für allgemeine SV/Schrank-Tätigkeiten auf A10, Batterieschrank auf A20. Druckbehälter-Grenzwerte siehe Kennzahlen-Tab.",
+  abnahme:true,
+  items:[
+    {t:"Rückkühler von Verschmutzungen befreien (Außenanlage)", f:[12,12,12,null]},
+    {t:"Luftfiltereinsätze der Reaktionsluftfilter tauschen (Brennstoffzellenschrank)", f:[12,12,12,"X"]},
+    {t:"Filtermatten Schrankinnenzirkulation reinigen/prüfen — Verfärbung sofort tauschen, sonst präventiv alle 24 Monate", f:[12,12,12,"X"]},
+    {t:"Rückkühler auf Schäden, Leckagen, Kühlmittelstand, Ventilatorlaufruhe und Ventilatorschaufeln geprüft?", f:[6,6,6,"X"]},
+    {t:"Schutztüren der Brennstoffbevorratung/Gasanlage auf Verschluss geprüft, Wege/Zugänglichkeit ordnungsgemäß?", f:[12,12,12,"X"]},
+    {t:"Einhausungen/Gitter der Brennstoffbevorratung und Ausbläser auf Schäden geprüft, Ausbläser auf Durchgängigkeit?", f:[12,12,12,"X"]},
+    {t:"Innenanlage (nur Innenbereich): Raum auf Leckagen/Pfützen, Abwasserleitung auf freien Ablauf geprüft?", f:[12,12,12,"X"]},
+    {t:"Gültigkeit der Kalibrierung der Wasserstoffsensoren geprüft (akkreditierte Stelle)?", f:[12,12,12,"X"]},
+    {t:"Brennstoffzellenschrank: Innenbereich auf Leckagen/Kühlmittelstand, Rohr-/Schlauchleitungen, Kühlmittelprüfung je Modul geprüft?", f:[12,12,12,"X"]},
+    {t:"Steuerschrank: Rücksetzen Diagnose-/Komponententestsystem, Fehlerspeicher und Meldungsdatenbank geprüft?", f:[12,12,12,null]},
+    {t:"Batterieschrank: Tätigkeiten gemäß Merkblatt A20 durchgeführt?", f:[null,null,null,null]},
+    {t:"Brennstoffzellenmodule: Besichtigung, Dichtheitsmessung, Sicherheitsventil-, Strömungswächter- und Temperaturschalter-Prüfung nach Herstellervorgaben?", f:[12,12,12,"X"]},
+    {t:"Methanolspeicher: Leitungen auf Leckagen, Kanister auf Leckagen/Füllstand/gleichmäßige Entleerung geprüft?", f:[12,12,12,"X"]},
+    {t:"Druckgasspeicher: Leckageprüfung, Druckanlagenüberprüfung, äußere/innere Prüfung und Festigkeitsprüfung Druckbehälter nach DVS 0221/TRBS 1201 (siehe Kennzahlen-Tab)?", f:[12,12,12,"X"]},
+    {t:"Weitere Komponenten: Wasserstoffsensor Raumdecke, Rauchmelder mit Testrauch, Umgebungssensoren, Antennen, Heizungen geprüft (Innenbereich)?", f:[12,12,12,"X"]},
+    {t:"Nach Instandsetzung: Zusammenspiel mit Stromversorgung gemäß Messblatt V12 geprüft?", f:[null,null,null,"X"]}
+  ]
+}
+];
+
+function renderMbList(){
+  const q = document.getElementById('mbSearch').value.toLowerCase();
+  const list = document.getElementById('mbList');
+  list.innerHTML = '';
+  merkblaetter.filter(m => (m.id+m.title+m.bemerkung).toLowerCase().includes(q)).forEach(m=>{
+    const div = document.createElement('div');
+    div.className = 'mb-item';
+    div.innerHTML = '<div class="mid">892.9320'+m.id+'</div><div class="mtitle">'+m.title+'</div>';
+    div.onclick = ()=>renderMbDetail(m);
+    list.appendChild(div);
+  });
+}
+
+function renderMbDetail(m){
+  let html = '<div class="mb-detail"><button class="close-detail" onclick="document.getElementById(\'mbDetail\').innerHTML=\'\'">✕</button>';
+  html += '<h3 style="margin-top:0;">892.9320'+m.id+' — '+m.title+'</h3>';
+  html += '<p class="hint">'+m.bemerkung+'</p>';
+  html += '<table><tr><th>Lfd.</th><th>Tätigkeit</th>';
+  freqCols.forEach(c=>html += '<th>'+freqColsFull[c]+'</th>');
+  html += '<th class="mb-mark">Abn./Umb.</th></tr>';
+  m.items.forEach((it,idx)=>{
+    html += '<tr><td>'+(idx+1)+'</td><td>'+it.t+'</td>';
+    it.f.forEach(v=>html += '<td style="text-align:center;">'+(v===null?'–':v)+'</td>');
+    html += '<td class="mb-mark'+(it.f[3]==="X"?' on':'')+'">'+(it.f[3]==="X"?'✓':'–')+'</td></tr>';
+  });
+  html += '</table></div>';
+  document.getElementById('mbDetail').innerHTML = html;
+}
+
+renderMbList();
+</script>
+
+</body>
+</html>

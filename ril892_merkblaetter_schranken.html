@@ -1,0 +1,1915 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Ril 892 – BÜ-Technik (Schranken &amp; BÜSA)</title>
+<style>
+  :root{
+    --bg:#0f1720; --panel:#182432; --panel2:#1f2e40;
+    --accent:#e2001a; --accent2:#ff6b6b; --text:#e8edf3; --muted:#9fb0c3;
+    --ok:#2ecc71; --warn:#f4b400; --line:#33465c;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);}
+  header{background:linear-gradient(135deg,#1a2636,#0f1720);padding:20px 28px;border-bottom:3px solid var(--accent);}
+  header h1{margin:0;font-size:22px;}
+  header p{margin:4px 0 0;color:var(--muted);font-size:13px;}
+  nav{display:flex;flex-wrap:wrap;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10;}
+  nav button{background:none;border:none;color:var(--muted);padding:14px 18px;cursor:pointer;font-size:14px;border-bottom:3px solid transparent;}
+  nav button:hover{color:var(--text);}
+  nav button.active{color:var(--text);border-bottom-color:var(--accent);background:var(--panel2);}
+  main{padding:22px 28px 60px;max-width:1100px;margin:0 auto;}
+  .view{display:none;}
+  .view.active{display:block;}
+  .bauteil-badge{display:inline-block;background:var(--accent);color:#fff;padding:3px 10px;border-radius:12px;font-size:12px;margin-bottom:14px;}
+  h2{border-left:4px solid var(--accent);padding-left:10px;margin-top:30px;}
+  .hint{color:var(--muted);font-size:13px;margin-bottom:18px;}
+
+  /* Mindmap */
+  .branch{margin:10px 0;}
+  .branch-head{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-weight:600;}
+  .branch-head:hover{border-color:var(--accent);}
+  .branch-head .arrow{transition:transform .2s;color:var(--accent2);}
+  .branch.open .branch-head .arrow{transform:rotate(90deg);}
+  .branch-body{display:none;padding:10px 10px 4px 22px;border-left:2px solid var(--line);margin-left:12px;}
+  .branch.open .branch-body{display:block;}
+  .leaf{background:var(--panel2);border-radius:6px;padding:8px 12px;margin:6px 0;font-size:14px;}
+  .leaf b{color:var(--accent2);}
+  .leaf .num{color:var(--muted);font-size:12px;}
+
+  /* Checklist */
+  .step{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:10px 0;display:flex;gap:12px;align-items:flex-start;}
+  .step input{margin-top:4px;width:18px;height:18px;flex-shrink:0;}
+  .step.done{opacity:.55;}
+  .step .txt b{display:block;margin-bottom:3px;}
+  .step .txt span{color:var(--muted);font-size:13px;}
+  .reset-btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:8px 14px;border-radius:6px;cursor:pointer;margin-top:14px;}
+  .warnbox{background:#3a1f1f;border:1px solid var(--accent);border-radius:8px;padding:12px 16px;margin:16px 0;font-size:14px;}
+
+  /* Decision tree */
+  .dt-node{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:12px 0;}
+  .dt-question{font-weight:600;margin-bottom:10px;}
+  .dt-options{display:flex;gap:10px;flex-wrap:wrap;}
+  .dt-options button{background:var(--panel2);border:1px solid var(--line);color:var(--text);padding:8px 14px;border-radius:6px;cursor:pointer;}
+  .dt-options button:hover{border-color:var(--accent);}
+  .dt-result{margin-top:12px;padding:12px;border-radius:6px;background:#1c2f22;border:1px solid var(--ok);display:none;}
+  .dt-result.show{display:block;}
+  .dt-result ul{margin:6px 0 0 18px;padding:0;}
+  .breadcrumb{color:var(--muted);font-size:13px;margin-bottom:10px;}
+
+  /* Tables */
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px;}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;}
+  th{background:var(--panel2);}
+  tr:nth-child(even){background:#141f2b;}
+  .sollwert{color:var(--ok);font-weight:600;}
+
+  /* Merkblatt-Katalog */
+  .mb-layout{display:flex;gap:20px;align-items:flex-start;}
+  .mb-list{width:280px;flex-shrink:0;}
+  .mb-search{width:100%;padding:9px 12px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--text);margin-bottom:10px;font-size:14px;}
+  .mb-item{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-bottom:8px;cursor:pointer;}
+  .mb-item:hover{border-color:var(--accent);}
+  .mb-item.active{border-color:var(--accent);background:var(--panel2);}
+  .mb-item .vnr{color:var(--accent2);font-size:12px;display:block;}
+  .mb-detail{flex:1;min-width:0;}
+  .mb-detail h3{margin-top:0;}
+  .mb-meta{color:var(--muted);font-size:12px;margin-bottom:14px;}
+  .mb-abschnitt{margin:18px 0 8px;font-weight:600;color:var(--accent2);border-bottom:1px solid var(--line);padding-bottom:4px;}
+  .mb-table{width:100%;border-collapse:collapse;font-size:13px;}
+  .mb-table th,.mb-table td{border:1px solid var(--line);padding:6px 8px;vertical-align:top;}
+  .mb-table th{background:var(--panel2);}
+  .mb-nr{color:var(--muted);width:26px;text-align:center;}
+  .mb-freq{text-align:center;width:38px;color:var(--ok);}
+  .mb-mark{text-align:center;width:26px;}
+  @media (max-width:800px){.mb-layout{flex-direction:column;} .mb-list{width:100%;}}
+</style>
+</head>
+<body>
+<div id="pwGate" style="position:fixed;inset:0;background:#0f1720;color:#e8edf3;display:flex;align-items:center;justify-content:center;z-index:99999;font-family:'Segoe UI',Arial,sans-serif;">
+  <div style="background:#182432;border:1px solid #33465c;border-radius:12px;padding:28px 32px;max-width:320px;width:90%;text-align:center;">
+    <h2 style="margin:0 0 14px;font-size:17px;">Zugang geschützt</h2>
+    <input id="pwInput" type="password" placeholder="Passwort" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid #33465c;background:#1f2e40;color:#e8edf3;font-size:14px;margin-bottom:10px;box-sizing:border-box;" onkeydown="if(event.key==='Enter')checkPw()">
+    <button onclick="checkPw()" style="width:100%;padding:10px;border-radius:8px;border:none;background:#e2001a;color:#fff;font-size:14px;cursor:pointer;">Öffnen</button>
+    <p id="pwError" style="color:#ff6b6b;font-size:12px;margin:10px 0 0;display:none;">Falsches Passwort.</p>
+  </div>
+</div>
+<script>
+(function(){
+  var ok = localStorage.getItem('ril892auth') === 'ok';
+  if(ok){
+    var g=document.getElementById('pwGate');
+    if(g) g.style.display='none';
+  }
+  window.checkPw = function(){
+    var v = document.getElementById('pwInput').value;
+    if(v === '1234'){
+      localStorage.setItem('ril892auth','ok');
+      document.getElementById('pwGate').style.display='none';
+    } else {
+      document.getElementById('pwError').style.display='block';
+    }
+  };
+})();
+</script>
+
+
+<header>
+  <h1>Ril 892 — BÜ-Technik (Bahnübergangssicherungsanlagen)</h1>
+  <p>Baugruppe aus dem Ril 892 Zentrum: 892.9115 Grundsätze + 892.9315 Anhang 15 Prüf-Merkblätter (vollständig, 36 Vordrucke). <a href="ril892_zentrum.html" style="color:var(--accent2);">← Zurück zum Hub</a></p>
+</header>
+
+<nav id="nav">
+  <button data-view="mindmap" class="active">Mindmap 892.9115</button>
+  <button data-view="checkliste">Checkliste: Arbeiten beginnen/beenden</button>
+  <button data-view="entscheidung">Entscheidungsbaum: Außerbetriebsetzung</button>
+  <button data-view="kennzahlen">Kennzahlen &amp; Referenzwerte</button>
+  <button data-view="merkblaetter">Prüf-Merkblätter (892.9315)</button>
+</nav>
+
+<main>
+
+  <!-- MINDMAP -->
+  <div class="view active" id="view-mindmap">
+    <span class="bauteil-badge">Bauteil: BÜ-Technik (Bahnübergangssicherungsanlagen, BÜSA)</span>
+    <p class="hint">Ril 892.9115, gültig ab 02.04.2026 — 30 Abschnitte, hier thematisch gruppiert.</p>
+
+    <div class="branch" id="b1">
+      <div class="branch-head"><span>1. Grundlagen &amp; Zuständigkeit</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <div class="leaf"><span class="num">§1</span> Allgemeines — Geltungsbereich: alle technischen BÜSA + sinngemäß tReSi. Oberbau-Instandhaltung selbst: Ril 815.80xx.</div>
+        <div class="leaf"><span class="num">§2</span> Instandhaltung dokumentieren — 3 Vordrucke: <b>V01</b> Messblatt Relaisverzögerung, <b>V02</b> Arbeitsnachweis Inspektion, <b>V03</b> Datenblatt Referenzwerte.</div>
+        <div class="leaf"><span class="num">§9</span> Zuständigkeiten — Bezug zu Ril-Familien 954, 997 und 892 bei rechnergesteuerten BÜ-Anlagen.</div>
+      </div>
+    </div>
+
+    <div class="branch" id="b2">
+      <div class="branch-head"><span>2. Arbeiten an BÜSA (Kernprozess, Arbeitsschutz!)</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <div class="leaf"><span class="num">§3</span> Arbeiten nach Ril-Familie 892 — zusätzlich 892.0105 + 892.0105A01 anwenden.</div>
+        <div class="leaf"><span class="num">§4</span> Beginnen/Beenden — 6-Schritte-Prozess (→ eigene Checkliste), Ril 482 vor Beginn.</div>
+        <div class="leaf"><span class="num">§5</span> LST-Störung beseitigen — Arbeits-/Störungsbuch, §4 anwenden, ggf. Ril 815.8010 / 815.8040.</div>
+        <div class="leaf"><span class="num">§6</span> Außerbetriebsetzung einzelner Komponenten — Andreaskreuze, Lichtzeichen, Schranken, Gleisschaltmittel, BÜSTRA-Schnittstelle.</div>
+        <div class="leaf"><span class="num">§7</span> Außerbetriebsetzung ganze BÜSA — Fristgrenze 14 Tage entscheidet über Wiederinbetriebsetzungs-Aufwand (→ eigener Entscheidungsbaum).</div>
+      </div>
+    </div>
+
+    <div class="branch" id="b3">
+      <div class="branch-head"><span>3. Technik &amp; Komponenten</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <div class="leaf"><span class="num">§8</span> BÜ-Techniken im Bestand — u.a. Lo 57/58, Fü 58/60, BÜS 72, EBÜT 80/vB, BUES 2000, Simis LC, WSSB, RBÜT/RBUEP.</div>
+        <div class="leaf"><span class="num">§10</span> Beschriftung — Kabelverteiler, Schienenkontakte, Schrankenantriebe, Straßensignale, Handschalteinrichtungen (nach PT1/PT2).</div>
+        <div class="leaf"><span class="num">§11</span> Einschaltstrecke — Länge ab Fahrbahnmitte messen, Merk-/Rautentafeln sichtbar aufstellen.</div>
+        <div class="leaf"><span class="num">§12</span> Andreaskreuze — Blitzpfeil bei elektrifizierten Strecken (EBO/StVO).</div>
+        <div class="leaf"><span class="num">§13</span> Signalglühlampen — Lampenströme einstellen (→ Kennzahlen-Tabelle).</div>
+        <div class="leaf"><span class="num">§14</span> Straßensignale — Ausrichtung, Richtungspfeil, Sack-/Schildabdeckungen.</div>
+        <div class="leaf"><span class="num">§15</span> Überwachungssignale, Zugsicherung, Bü 2/Bü 3 — Bezug PZB (892.9107), ZBS/LEU.</div>
+        <div class="leaf"><span class="num">§16</span> Schrankenanlage — Ersatzschließfunktion, Außerbetriebsetzung nach Abbildung 4.</div>
+        <div class="leaf"><span class="num">§17</span> Handschalteinrichtungen &amp; Schlüsselformen — Regelzeichnungen S.573.xx / S.1331.xx.</div>
+        <div class="leaf"><span class="num">§18</span> Fußgängerakustik — Zusatzeinrichtung, nicht überwacht, Nachtabsenkung.</div>
+        <div class="leaf"><span class="num">§19</span> BÜSTRA — Vereinbarung nach Ril 815.5200 Abschnitt 5.3.</div>
+        <div class="leaf"><span class="num">§20</span> BÜ-Pulte — Anschluss an Überwachungseinrichtung bei metallenem Gehäuse.</div>
+      </div>
+    </div>
+
+    <div class="branch" id="b4">
+      <div class="branch-head"><span>4. Behelfsmittel &amp; Ersatzteile</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <div class="leaf"><span class="num">§21</span> Behelfsmittel — mobSi, NWS BÜP; Ersatzmaterial (Sicherungen, Glühlampen), BÜP-Material.</div>
+        <div class="leaf"><span class="num">§22</span> GFR-Ersatz — GFR-Ersatztaste (RBÜT/RBUEP), -schalter (BUES 2000), -taster (Simis LC).</div>
+        <div class="leaf"><span class="num">§23</span> Ersatzstecker &amp; Ersatzbaugruppen — BÜ-Ersatzstecker "rot", EGL-Ersatzstecker EBÜT 80, Festinduktivität BUES 2000, Sensor-Ersatzstecker Simis LC.</div>
+        <div class="leaf"><span class="num">§24</span> Signalkabel zu Handschalteinrichtungen — Schutzrohr-Pflicht.</div>
+        <div class="leaf"><span class="num">§25</span> Übertragungssysteme — TST 20, TF 460, EF 180, FM X, ZM 50 u.a. für Fü-/Hp-Stellentfernung.</div>
+      </div>
+    </div>
+
+    <div class="branch" id="b5">
+      <div class="branch-head"><span>5. Schalthaus &amp; Infrastruktur</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <div class="leaf"><span class="num">§26</span> Schalthaus — abgeschlossene el. Betriebsstätte, Rotschließung (ISS-DB N), Warnhinweise an Tür (→ Kennzahlen).</div>
+        <div class="leaf"><span class="num">§27</span> BÜ-Beleuchtung — Fachbereich Elektrische Energieanlagen (Ril 815.8000, 954er-Familie).</div>
+        <div class="leaf"><span class="num">§28</span> Gründungen, Fundamente, Maste, Pfähle — nach Ril 815.3000, Regelzeichnungen im DVS/IZ-Plan.</div>
+        <div class="leaf"><span class="num">§29</span> Zuwegung &amp; Standplätze — DGUV-Vorschriften.</div>
+        <div class="leaf"><span class="num">§30</span> Stromversorgung — eigener abgesicherter Stromkreis, Überspannungsschutz, Schutz gg. elektrischen Schlag (Ril 954.0107).</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHECKLISTE -->
+  <div class="view" id="view-checkliste">
+    <span class="bauteil-badge">§4 Ril 892.9115 — Arbeitsschutz vor Betrieb</span>
+    <p class="hint">Zwischen den Schritten 1–6 dürfen <b>keine weiteren Arbeiten</b> durchgeführt werden — auch nicht in Zugpausen.</p>
+
+    <div class="step"><input type="checkbox" data-step="1"><div class="txt"><b>1. Grundstellungsprüfung</b><span>Prüfen, ob alle Baugruppen, Relais, Relaisgruppen und Anzeigen (z.B. LED) in Grundstellung sind.</span></div></div>
+
+    <div class="step"><input type="checkbox" data-step="2"><div class="txt"><b>2. Hilfseinschaltung</b><span>Einschaltung mit HE-Schalter durchführen. Rücknahme erst, wenn technische Sicherung erreicht ist und BF-Meldung ausgegeben wird. Danach schaltet die BÜSA automatisch aus.</span></div></div>
+
+    <div class="step"><input type="checkbox" data-step="3"><div class="txt"><b>3. Erneute Grundstellungsprüfung</b><span>Nach der Ausschaltung erneut prüfen: alle Baugruppen, Relais, Relaisgruppen, Anzeigen in Grundstellung?</span></div></div>
+
+    <div class="step"><input type="checkbox" data-step="4"><div class="txt"><b>4. Probezugfahrt(en)</b><span>Nach Arbeiten an Ein-/Ausschaltung: störungsfreie Probezugfahrt(en) im betroffenen Gleis. Sicherungsmaßnahmen (Posten, betriebliche Maßnahmen) vorschreiben. Schaltfall 2 (WS) und Schaltfall 12 anwenden.</span></div></div>
+
+    <div class="step"><input type="checkbox" data-step="5"><div class="txt"><b>5. Grundstellungsprüfung bewerten</b><span>Wird Grundstellung nicht erreicht: BÜ gilt bis auf weiteres als "technisch nicht gesichert".</span></div></div>
+
+    <div class="step"><input type="checkbox" data-step="6"><div class="txt"><b>6. Eintrag Arbeits-/Störungsbuch</b><span>"Arbeiten beendet" erst eintragen, wenn: alle Arbeiten beendet + störungsfreie Funktion durch Probezugfahrt geprüft + Grundstellung nach letzter Probezugfahrt erreicht.</span></div></div>
+
+    <button class="reset-btn" id="resetChecklist">Checkliste zurücksetzen</button>
+
+    <div class="warnbox">⚠ Wird die Grundstellung nicht erreicht (Schritt 5), gilt der Bahnübergang bis auf weiteres als <b>technisch nicht gesichert</b> — entsprechende betriebliche Sicherungsmaßnahmen sind zwingend.</div>
+  </div>
+
+  <!-- ENTSCHEIDUNGSBAUM -->
+  <div class="view" id="view-entscheidung">
+    <span class="bauteil-badge">§7 Ril 892.9115 — Außerbetriebsetzung von BÜSA</span>
+
+    <div class="dt-node" id="dt-start">
+      <div class="dt-question">Wie lange dauert die Außerbetriebsetzung der BÜSA voraussichtlich?</div>
+      <div class="dt-options">
+        <button data-goto="short">≤ 14 Tage</button>
+        <button data-goto="long">&gt; 14 Tage</button>
+        <button data-goto="unfall">Störung durch Unfall/Beschädigung, nicht behebbar</button>
+      </div>
+    </div>
+
+    <div class="dt-result" id="res-short">
+      <div class="breadcrumb">→ ≤ 14 Tage</div>
+      <b>Bedingungen zur Außerbetriebsetzung:</b>
+      <ul>
+        <li>Betriebliche Maßnahmen einführen (z.B. Zugfahrten nur mit Befehl, BÜP-Sicherung, Behelfsmittel mobSi/NWS BÜP)</li>
+        <li>Abschnitte 4 und 6 anwenden</li>
+        <li>Mitgeltende Ril-Familien 406, 408, 412, 482, 892 beachten</li>
+      </ul>
+      <b>Zur Wiederinbetriebsetzung genügt:</b>
+      <ul>
+        <li>Funktionsprüfung durch örtliche Fachkraft LST bzw. Arbeitsverantwortlichen bzgl. der durchgeführten Arbeiten (keine vollumfängliche Prüfung nach 892.9315 nötig)</li>
+        <li>Abschnitt 4 anwenden</li>
+        <li>Keine Veränderung, die eine Planänderung (PT1/PT2) begründet</li>
+      </ul>
+    </div>
+
+    <div class="dt-result" id="res-long">
+      <div class="breadcrumb">→ &gt; 14 Tage</div>
+      <b>Zur Wiederinbetriebsetzung ist erforderlich:</b>
+      <ul>
+        <li><b>Vollumfängliche Funktionsprüfung</b> der BÜSA nach zutreffenden Merkblättern Ril 892.9315 (Spalte 4) + Ril 892.9115V02 (Arbeitsnachweis BÜ-Inspektion)</li>
+        <li>Mitarbeitende müssen mind. nach Anhang 892.0104A02 oder als Meister LST zertifiziert sein</li>
+        <li>Abschnitt 4 anwenden</li>
+        <li>Mitgeltende Ril-Familien 406, 408, 412, 482, 892 beachten</li>
+        <li>Keine Veränderung, die eine Planänderung (PT1/PT2) begründet</li>
+      </ul>
+    </div>
+
+    <div class="dt-result" id="res-unfall">
+      <div class="breadcrumb">→ Störung durch Unfall/Beschädigung</div>
+      <b>Vorgehen:</b>
+      <ul>
+        <li>Ril 815.8010 und Ril 815.8040 anwenden ("Störungsbeseitigung an der technischen Sicherung nach Unfall oder Beschädigung")</li>
+        <li>Beispiele: Kfz im Schalthaus, Blitzschlag, Überschwemmung, Schrankenantrieb defekt/umgefahren, Straßenlichtzeichen defekt/umgefahren</li>
+      </ul>
+    </div>
+
+    <button class="reset-btn" id="resetTree" style="display:none;">Zurück zur Frage</button>
+  </div>
+
+  <!-- KENNZAHLEN -->
+  <div class="view" id="view-kennzahlen">
+    <span class="bauteil-badge">Referenzwerte 892.9115</span>
+
+    <h2>Lampenströme Signalglühlampen (§13)</h2>
+    <p class="hint">Gilt für BÜ-Altanlagen (EBÜT-Technik und älter, sowie DR-Technik). Bei rechnergesteuerten BÜSA stellt die Schalteinrichtung automatisch ein.</p>
+    <table>
+      <tr><th>Glühlampe</th><th>% vom Nennwert</th><th>Einzustellender Strom</th><th>Anmerkung</th></tr>
+      <tr><td>Sig 1230 Ü</td><td>95%</td><td class="sollwert">2,38 A</td><td>Keine Neubeschaffung, Restbestände aufbrauchen</td></tr>
+      <tr><td>Longlife Sig 1230 LL</td><td>100%</td><td class="sollwert">2,50 A</td><td>Keine Neubeschaffung, Restbestände aufbrauchen</td></tr>
+      <tr><td>Jahreslampe Sig 1230 JL</td><td>95%</td><td class="sollwert">2,38 A (I-Sollwert)</td><td>Standard-Einstellung</td></tr>
+      <tr><td>Jahreslampe Sig 1230 JL</td><td>100%</td><td>2,50 A (I-max)</td><td>Maximal zulässig, verkürzt Lebensdauer</td></tr>
+    </table>
+
+    <h2>Erdwiderstand Datenblatt (V03)</h2>
+    <table>
+      <tr><th>Messgröße</th><th>Sollwert</th></tr>
+      <tr><td>Erdwiderstand Personenschutz</td><td class="sollwert">≤ 100 Ω</td></tr>
+      <tr><td>Erdwiderstand Blitz-/Überspannungsschutz</td><td class="sollwert">≤ 10 Ω</td></tr>
+    </table>
+
+    <h2>Warnhinweise Schalthaustür (§26)</h2>
+    <table>
+      <tr><th>Nr.</th><th>Zeichen</th><th>Bedeutung</th><th>Mindestgröße</th></tr>
+      <tr><td>1</td><td>ISO 7010-W012</td><td>Warnung vor elektrischer Spannung</td><td>Kantenlänge ≥ 10 cm</td></tr>
+      <tr><td>2</td><td>ISO 7010-W026</td><td>Warnung vor Gefahren durch Aufladen von Batterien</td><td>Kantenlänge ≥ 10 cm</td></tr>
+      <tr><td>3</td><td>ISO 7010-P003</td><td>Verbot: offene Flamme, Zündquelle, Rauchen</td><td>Durchmesser ≥ 10 cm</td></tr>
+    </table>
+    <p class="hint">Positionierung: Außen- und Innenseite der Tür, nebeneinander, mittig, ca. 1,80 m ab unterer Türkante.</p>
+
+    <h2>Vordrucke der Ril 892.9115</h2>
+    <table>
+      <tr><th>Vordruck</th><th>Zweck</th><th>Wann führen</th></tr>
+      <tr><td>892.9115V01</td><td>Messblatt Relaisverzögerungszeiten (BÜ-Alttechnik: Lo, Fü 60, BÜS 72, EBÜT vB/80, BÜP 93)</td><td>Bei Messung der Relaisverzögerungszeiten</td></tr>
+      <tr><td>892.9115V02</td><td>Arbeitsnachweis BÜ-Inspektion</td><td>Im Rahmen jeder BÜ-Inspektion, Mängel + Beseitigung dokumentieren</td></tr>
+      <tr><td>892.9115V03</td><td>Datenblatt technische BÜ-Sicherungsanlagen (Referenzwerte)</td><td>Bei Inbetriebnahme oder Änderung der Anlage</td></tr>
+    </table>
+
+    <h2>Ersatzstecker &amp; -baugruppen (§23)</h2>
+    <table>
+      <tr><th>Bauteil</th><th>Verwendung bei</th><th>Standardisiertes Verfahren</th></tr>
+      <tr><td>BÜ-Ersatzstecker "rot"</td><td>alle BÜ-Techniken</td><td>Ril 892.0101V07</td></tr>
+      <tr><td>EGL Ersatzstecker</td><td>EBÜT 80</td><td>Ril 892.0101V09</td></tr>
+      <tr><td>Festinduktivität (DOZ-Simulation, FSSB-Ersatzstecker)</td><td>BUES 2000</td><td>Ril 892.0101V08</td></tr>
+      <tr><td>FSP-Ersatzbaugruppe (2FS/3FS)</td><td>RBÜT</td><td>—</td></tr>
+      <tr><td>Sensor-Ersatzstecker (4-/8-polig)</td><td>Simis LC</td><td>Ril 892.0101V11</td></tr>
+    </table>
+  </div>
+
+  <!-- PRÜF-MERKBLÄTTER KATALOG -->
+  <div class="view" id="view-merkblaetter">
+    <span class="bauteil-badge">892.9315 Anhang 15 — Prüf-Merkblätter BÜ-Technik (vollständig)</span>
+    <p class="hint">Jedes Merkblatt ist ein eigener Vordruck (V03 ... A47) für eine konkrete Bauteil-Variante. Alle 36 Merkblätter des Anhangs 15 „BÜ-Technik" erfasst (Stand B77, 23.03.2026) — Anlage 1/2/9/13/14/19/29/39/46/48/49/50–52 entfallen laut Original-Inhaltsverzeichnis. Weitere Baugruppen (z.B. Weichen, Gleisfreimeldung) folgen als eigene Kataloge. Spalten Wm / Sig / BezL = Prüf-/Wartungsfristen (Monate) je Zuständigkeit: <b>W</b>eichen<b>m</b>echaniker, <b>Sig</b>nalmechaniker, <b>Bez</b>irks<b>l</b>eiter.</p>
+    <div class="mb-layout">
+      <div class="mb-list">
+        <input type="text" class="mb-search" id="mbSearch" placeholder="Suche nach Vordruck-Nr. oder Bauteil...">
+        <div id="mbListItems"></div>
+      </div>
+      <div class="mb-detail" id="mbDetail"></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+(function(){
+  // Navigation
+  var navButtons = document.querySelectorAll('#nav button');
+  var views = document.querySelectorAll('.view');
+  navButtons.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      navButtons.forEach(function(b){ b.classList.remove('active'); });
+      views.forEach(function(v){ v.classList.remove('active'); });
+      btn.classList.add('active');
+      document.getElementById('view-' + btn.getAttribute('data-view')).classList.add('active');
+    });
+  });
+
+  // Mindmap toggle
+  document.querySelectorAll('.branch-head').forEach(function(head){
+    head.addEventListener('click', function(){
+      head.parentElement.classList.toggle('open');
+    });
+  });
+
+  // Checklist persistence in-memory + visual state
+  document.querySelectorAll('.step input[type=checkbox]').forEach(function(cb){
+    cb.addEventListener('change', function(){
+      cb.closest('.step').classList.toggle('done', cb.checked);
+    });
+  });
+  document.getElementById('resetChecklist').addEventListener('click', function(){
+    document.querySelectorAll('.step input[type=checkbox]').forEach(function(cb){
+      cb.checked = false;
+      cb.closest('.step').classList.remove('done');
+    });
+  });
+
+  // Decision tree
+  var results = { short: 'res-short', long: 'res-long', unfall: 'res-unfall' };
+  document.querySelectorAll('#dt-start .dt-options button').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var key = btn.getAttribute('data-goto');
+      Object.keys(results).forEach(function(k){
+        document.getElementById(results[k]).classList.remove('show');
+      });
+      document.getElementById(results[key]).classList.add('show');
+      document.getElementById('resetTree').style.display = 'inline-block';
+    });
+  });
+  document.getElementById('resetTree').addEventListener('click', function(){
+    Object.keys(results).forEach(function(k){
+      document.getElementById(results[k]).classList.remove('show');
+    });
+    document.getElementById('resetTree').style.display = 'none';
+  });
+})();
+</script>
+
+<script>
+(function(){
+  var freqCols = ["Wm","Sig","BezL"];
+  var freqColsFull = {Wm:"Weichenmechaniker", Sig:"Signalmechaniker", BezL:"Bezirksleiter"};
+
+  var merkblaetter = [
+    {
+      vordruck: "892.9315V25",
+      titel: "Schrankenbäume aus Kunststoff mit Zubehör",
+      bauteil: "Schranken – Schrankenbaum (Kunststoff)",
+      stand: "B35 (DS 892 03, Anlage 25 zu Anhang 15)",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Reinigen der Schranke mit den Anbauteilen.", f:[12,12,12]},
+          {nr:2, text:"Reinigen und schmieren der beweglichen Teile der Pendelstütze (soweit vorhanden).", f:[12,12,12]},
+          {nr:3, text:"Fetten des Aufschlagbolzens (soweit vorhanden).", f:[12,12,12]},
+          {nr:4, text:"Fetten der Behangführung des Gitterbehanges (soweit vorhanden).", f:[12,12,12]}
+        ]},
+        { name: "2.1 Abnahme-/Umbauprüfung, Inspektion — Schrankenbaum", items: [
+          {nr:5, text:"Ist die Schranke nach Lageplan eingebaut?", abnahme:true},
+          {nr:6, text:"Ist der Schrankenbaum unbeschädigt?", f:[6,6,6], abnahme:true},
+          {nr:7, text:"Ist die Abdeckkappe an der Schrankenspitze befestigt und unbeschädigt?", f:[6,6,6], abnahme:true},
+          {nr:8, text:"Ist die Rückstrahlfolie ordnungsgemäß aufgeklebt?", abnahme:true},
+          {nr:9, text:"Ist der Schrankenbaum in der Lagerung einwandfrei befestigt?", f:[12,12,12], abnahme:true},
+          {nr:10, text:"Bei Rundprofil: Typenschild vorhanden, Schrankenende eingefettet/abgedichtet, Gegengewicht vorhanden/richtig, Teil A mit B fest verschraubt?", f:[12,12,12], abnahme:true},
+          {nr:11, text:"Bei Rechteckprofil: richtiger Schrankenbaum, richtige Lagerung, richtiges Gegengewicht?", abnahme:true},
+          {nr:"12–15", text:"bleibt frei"}
+        ]},
+        { name: "2.4 Verspannung", items: [
+          {nr:16, text:"Sind alle Bauteile fest montiert?", f:[12,12,12], abnahme:true},
+          {nr:17, text:"Ist die Schrankenschelle im richtigen Abstand montiert?", abnahme:true},
+          {nr:18, text:"bleibt frei"},
+          {nr:19, text:"Ist das Seil gespannt und die Spannschraube gekontert?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.5 Pendelstütze", items: [
+          {nr:20, text:"Pendelstütze richtig montiert, Reflexfolie an Befestigungsschelle beidseitig durchtrennt?", abnahme:true},
+          {nr:21, text:"Alle Teile unbeschädigt, fest montiert, Stützgelenk beweglich und gefettet?", f:[12,12,12], abnahme:true},
+          {nr:22, text:"Wird die Schranke in der Endlage sanft abgefangen?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.6 Aufschlagpfosten", items: [
+          {nr:23, text:"Ist der Mindestabstand zur Schrankenspitze eingehalten?", abnahme:true},
+          {nr:24, text:"Ist die Einbauhöhe auf die geschlossene Schranke abgestimmt?", abnahme:true},
+          {nr:25, text:"Ist der Korrosionsschutz ausreichend?", f:[12,12,12], abnahme:true},
+          {nr:26, text:"Sind alle Bauteile fest verschraubt und unbeschädigt?", f:[12,12,12], abnahme:true},
+          {nr:27, text:"Federwirkung des Aufschlagbolzens ausreichend, Bolzen gefettet?", f:[12,12,12], abnahme:true},
+          {nr:28, text:"PVC-Einlagen in der Aufschlaggabel vorhanden und unbeschädigt?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.7 Gitterbehang", items: [
+          {nr:29, text:"Alle Teile fest verschraubt, Bandschellen für Aufhängung vollständig/befestigt/in Ordnung?", f:[12,12,12], abnahme:true},
+          {nr:30, text:"Behangführung am Antrieb unbeschädigt, befestigt und eingefettet?", f:[12,12,12], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V27",
+      titel: "Mechanische Schranken mit elektrischen Antrieben und Blinklichtsignalen",
+      bauteil: "Schranken – mechanisch mit elektr. Antrieb + Blinklicht",
+      stand: "B35 (DS 892 03, Anlage 27 zu Anhang 15)",
+      abschnitte: [
+        { name: "1.1 Wartung — Elektrische Bauteile", items: [
+          {nr:1, text:"Relaisanlage von Staub säubern.", f:[6,6,6]},
+          {nr:2, text:"Alle Bauteile wo erforderlich durch Fetten/Streichen vor Korrosion schützen bzw. leichtgängig halten.", f:[6,6,6]},
+          {nr:3, text:"Alle Befestigungs- und Klemmschrauben und Muttern nachziehen.", f:[12,12,12]},
+          {nr:4, text:"Glühlampen der Bedienungseinrichtung auswechseln.", f:[6,6,6]},
+          {nr:5, text:"Glühlampen der Blinklichtsignale auswechseln. Frist örtlich für ca. 20.000 Zugfahrten festlegen.", bemerkung:"örtliche Frist"},
+          {nr:6, text:"Brandstellen der Stromschließer an Schrankengestellen und Kontakte der Endlagenschalter der Winde mit elektr. Antrieb beseitigen.", f:[12,12,12]}
+        ]},
+        { name: "1.2 Wartung — Mechanische Bauteile", items: [
+          {nr:7, text:"Pflanzenwuchs beseitigen.", f:[6,6,6]},
+          {nr:8, text:"Stelleitungen nachregulieren.", f:[3,3,3]},
+          {nr:9, text:"Schmierstellen fetten (nach Schmierplan).", f:[6,6,6]},
+          {nr:10, text:"Bei Getriebemotoren Ölwechsel ausführen, Wälzlager der B-Seite reinigen und fetten.", f:[36,24,36]}
+        ]},
+        { name: "2.1 Abnahme-/Umbauprüfung, Inspektion — Schranken", items: [
+          {nr:11, text:"Abstand jedes Teils der geschlossenen Schranke zur nächstgelegenen Gleisachse ≥ 3,0 m?", abnahme:true},
+          {nr:12, text:"Schrankengestell mind. 0,5 m vom Fahrbahnrand entfernt?", abnahme:true},
+          {nr:13, text:"Mittelachse der Schrankenbäume in geschlossener Lage 0,95–1,1 m über Fahrbahnfläche?", abnahme:true},
+          {nr:14, text:"Schrankenbäume mit Rückstrahlern/Reflexfolien und Pendelstützen ausgerüstet?", abnahme:true},
+          {nr:15, text:"Mindestabstände eingehalten? Freileitungen ≥1,0 m; Starkstrom/Fahrleitung U≤1kV ≥1,5 m, U>1–110 kV ≥3,0 m*, U=220 kV ≥3,8 m, U=380 kV ≥4,8 m. (*Kunststoffbäume mech. ≥1,5 m, metall. Teile ≥3,0 m)", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.2 Stromschließer am Schrankengestell", items: [
+          {nr:16, text:"Stromschließer an den im Kreuzungsplan bezeichneten Stellen angebracht?", abnahme:true},
+          {nr:17, text:"Kontaktstücke so angebracht, dass Kontakt ms ab 10° bis geschlossene Lage und Kontakt mf ab 80° bis geöffnete Lage geschlossen sind? (0°=geschlossen, 90°=geöffnet)", abnahme:true}
+        ]},
+        { name: "2.3 Mechanische Schrankenwinde mit elektr. Antrieb und Schrankenwindenverschluss", items: [
+          {nr:18, text:"Seile auf Seilwinde so aufgelegt, dass bei Hilfsbedienung mit Handkurbel im Uhrzeigersinn zu drehen ist zum Schließen?", abnahme:true},
+          {nr:19, text:"Ölspiegel im Kontrollfenster des Getriebes am Motor sichtbar?", f:[6,6,6], abnahme:true},
+          {nr:20, text:"Endabschaltung für Motor erfolgt, nachdem Schrankenantriebe in Endlage geriegelt wurden?", f:[12,12,12], abnahme:true},
+          {nr:21, text:"Rutschkupplung so eingestellt, dass sie bei ca. 20 kp an der Handkurbel rutscht?", f:[6,6,6], abnahme:true},
+          {nr:22, text:"Prellsteine gesetzt, wenn Blinklichtsignale/Schranken neben Wegeeinmündungen oder durch Fahrzeuge gefährdet sind?", abnahme:true},
+          {nr:23, text:"Aufsteckbare Handkurbel für Störungsfall an vorgeschriebener Stelle angebracht und versiegelt?", f:[6,6,6], abnahme:true},
+          {nr:24, text:"Bauteile des Schrankenwindenverschlusses fest sitzend?", f:[6,6,12], abnahme:true},
+          {nr:25, text:"Arretiert der Sperriegel des Schlosses die Schrankenwinde und damit die Schranke in geschlossener Lage?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.5 Relaisanlage", items: [
+          {nr:26, text:"Vorwarnzeit (Abfallzeit Relais EV) so eingestellt, dass 13 s nach Einschalten der Blinklichtsignale die Schrankenbäume aus der senkrechten Endlage bewegen bzw. im Kreuzungsplan angegebene Vorwarnzeit eingehalten?", f:[12,12,12], abnahme:true},
+          {nr:27, text:"Erforderliche Schutzmaßnahmen gegen unzulässig hohe Berührungsspannung und elektrische Beeinflussung vollständig und wirksam?", f:[12,12,12], abnahme:true},
+          {nr:28, text:"Abfallzeit der abfallverzögerten Relais (z.B. FM, SM) gemäß Stromlaufplan eingehalten?", f:[12,12,12], abnahme:true},
+          {nr:29, text:"Weisen die Relais keine Verschleißerscheinungen auf?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "3. Funktionsprüfung", items: [
+          {nr:30, text:"Funktionieren alle Bauteile der Anlage bei Bedienung ordnungsgemäß? (Einschalten zur Sicherung des Wegübergangs; Blinken der Blinklichtsignale; Übereinstimmung Anzeige/äußeres Erscheinungsbild; Funktion der Winden bei elektr. Betrieb; Öffnen der Schranken durch Nachahmen des Befahrens der Ausschaltstelle; Abschalten der Blinklichtsignale; Abhängigkeiten mech. Halbschranke ↔ einbezogene Signale; Funktion Spannungsabschalter für elektr. Antriebe der Schrankenwinde.)", f:[6,6,6], abnahme:true}
+        ]}
+      ]
+    },
+// Batch 1: V03-V18
+    {
+      vordruck: "892.9315V03",
+      titel: "Schalteinrichtungen von Fü-Anlagen der Altbauform bis einschl. Fü 60",
+      bauteil: "Schalteinrichtung – Fü-Anlagen (Altbauform bis Fü 60)",
+      stand: "B35",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Reinigen der Schalteinrichtung.", f:[12,12,12]},
+          {nr:2, text:"Reinigen Gruppenabdeckglas.", f:[12,12,12]}
+        ]},
+        { name: "2. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:3, text:"Sind die Bauteile der Schalteinrichtung in einwandfreiem Zustand?", f:[12,12,12], abnahme:true},
+          {nr:4, text:"Sind die Relaiskontakte in ordnungsgemäßem Zustand?", f:[6,6,6], abnahme:true},
+          {nr:5, text:"Sind Klemmen und Sicherungen nicht oxidiert?", f:[6,6,6], abnahme:true},
+          {nr:6, text:"Sind die Schaltbrücken nach Schaltplan eingelegt und sauber verlötet?", abnahme:true},
+          {nr:7, text:"Stimmt die freie Schaltung mit den Plänen überein?", abnahme:true},
+          {nr:8, text:"Ist die Anlage erdfrei?", f:[6,6,6], abnahme:true},
+          {nr:9, text:"Ist die Messung der Außenkabel auf Isolation und Erdschluss durchgeführt?", f:[24,24,24], abnahme:true},
+          {nr:10, text:"Entsprechen die Zeitwerte der Zeitkreise den geforderten Werten? (Messblatt 8929)", f:[6,6,6], abnahme:true}
+        ]},
+        { name: "2.2 Funktionsprüfungen", items: [
+          {nr:11, text:"Sind die Funktionen der Anlage für alle vorkommenden Betriebsfälle in Ordnung? (evtl. Nachahmen von Zugfahrten)", abnahme:true},
+          {nr:"11a", text:"Ist, soweit vorgesehen, die Aufhängung der Grundsteller über Signalhebelkontakte wirksam?", f:[6,6,6], abnahme:true},
+          {nr:12, text:"Fallen beim Betätigen der Prüftasten für Fehler-/Störungsmeldung die Prüfrelais ab und wird die Meldung beim Fdl optisch/akustisch angezeigt?", f:[2,2,2], abnahme:true},
+          {nr:13, text:"Fallen dabei die Prüfrelais bei Fü 60-Anlagen spontan (unverzögert) ab?", f:[2,2,2], abnahme:true},
+          {nr:14, text:"Ist bei Anlagen mit nicht angepassten Fü-Schaltfällen die verdoppelte Wirksamschaltung der Einschaltkontakte und ggf. Grundstellungsprüfung vor Signalfreigabe in Ordnung?", f:[6,6,6], abnahme:true},
+          {nr:15, text:"Sind bei Fü-Anlagen mit Falschfahr-/GWB-Kontakten die Einschaltkreise der Falschfahrrichtung in Ordnung?", f:[2,2,2], abnahme:true},
+          {nr:16, text:"Erfolgt Störungsanzeige, wenn bei ausgeschalteter BÜ-Anlage K3 oder K13 befahren wird?", f:[6,6,6], abnahme:true},
+          {nr:17, text:"SS90-Baugruppe: Anlage einschalten, Fahrzeugsensor/Gleiskreis belegen und Grundstellungstasten betätigen – ziehen IS1/11 und IS2/12 an und bleibt Anlage eingeschaltet? Nach erneuter E-Taste: fällt IS2/12 nach 15s mit Störmeldung ab?", f:[6,6,6], abnahme:true},
+          {nr:18, text:"Nur bei Fahrzeugsensor: Sensor bei Grundstellung belegen, Anlage einschalten, nach 10s Grundstelltasten betätigen – bleibt Anlage über IS1/11 eingeschaltet und fällt IS2/12 nach 15s mit Störung ab?", f:[6,6,6], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V04",
+      titel: "Schalteinrichtungen von Lo-Anlagen Bauform Siemens",
+      bauteil: "Schalteinrichtung – Lo-Anlagen (Siemens)",
+      stand: "B35",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Reinigen der Schalteinrichtung.", f:[12,12,12]},
+          {nr:2, text:"Reinigen Gruppenabdeckglas.", f:[12,12,12]}
+        ]},
+        { name: "2. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:3, text:"Sind die Bauteile der Schalteinrichtung in einwandfreiem Zustand? (Sichtprüfung)", f:[12,12,12], abnahme:true},
+          {nr:4, text:"Sind die Relaiskontakte in ordnungsgemäßem Zustand? (Sichtprüfung)", f:[6,6,6], abnahme:true},
+          {nr:5, text:"Sind Klemmen und Sicherungen (insb. Sicherung 13) nicht oxidiert? Bei Ersatz nur neuwertige Sicherungen verwenden.", f:[6,6,6], abnahme:true},
+          {nr:6, text:"Sind bei Lo H-Anlagen Batterie (insb. Teilbatterie I), Verdrahtung auf Sicherungsplatte, Verbindung Batterie I–II und Versorgungsleitungen zum Gestell in Ordnung?", f:[6,6,6], abnahme:true},
+          {nr:7, text:"Sind die Schaltbrücken nach Schaltplan eingelegt?", abnahme:true},
+          {nr:8, text:"Stimmt die freie Schaltung mit den Plänen überein?", abnahme:true},
+          {nr:9, text:"Ist die Anlage erdfrei?", f:[6,6,6], abnahme:true},
+          {nr:10, text:"Entsprechen die Zeitwerte der Zeitkreise den geforderten Werten? (Meßblatt 8929)", f:[6,6,6], abnahme:true}
+        ]},
+        { name: "2.2 Funktionsprüfungen", items: [
+          {nr:11, text:"Sind die Funktionen der Anlage für alle vorkommenden Betriebsfälle in Ordnung?", abnahme:true},
+          {nr:12, text:"Bleiben die Straßensignale durch jeden der beiden Grundsteller allein eingeschaltet?", f:[6,6,6], abnahme:true},
+          {nr:13, text:"Sind die Dioden im ÜS-Kreis in Ordnung und blinkt BÜ 1 am ÜS bei Dauerbelegung des Einschaltkontaktes?", f:[6,6,6], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V05",
+      titel: "Schalteinrichtungen von Lo-Anlagen Bauform Pintsch",
+      bauteil: "Schalteinrichtung – Lo-Anlagen (Pintsch)",
+      stand: "B35",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Reinigen der Schalteinrichtung.", f:[12,12,12]},
+          {nr:2, text:"Reinigen Gruppenabdeckglas.", f:[12,12,12]}
+        ]},
+        { name: "2. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:3, text:"Sind die Bauteile der Schalteinrichtung in einwandfreiem Zustand?", f:[12,12,12], abnahme:true},
+          {nr:4, text:"Sind die Relaiskontakte in ordnungsgemäßem Zustand?", f:[6,6,6], abnahme:true},
+          {nr:5, text:"Sind Klemmen und Sicherungen nicht oxidiert (bes. Sicherung 4, 5, 12)?", f:[6,6,6], abnahme:true},
+          {nr:6, text:"Sind die Schaltbrücken nach Schaltplan eingelegt?", abnahme:true},
+          {nr:7, text:"Stimmt die freie Schaltung mit den Plänen überein?", abnahme:true},
+          {nr:8, text:"Ist die Anlage erdfrei?", f:[6,6,6], abnahme:true},
+          {nr:9, text:"Entsprechen die Zeitwerte der Zeitkreise den geforderten Werten? (Meßblatt 8929)", f:[6,6,6], abnahme:true}
+        ]},
+        { name: "2.2 Funktionsprüfungen", items: [
+          {nr:10, text:"Sind die Funktionen der Anlage für alle vorkommenden Betriebsfälle in Ordnung?", abnahme:true},
+          {nr:11, text:"Bleiben die Straßensignale durch jeden der beiden Grundsteller allein eingeschaltet?", f:[6,6,6], abnahme:true},
+          {nr:12, text:"Sind die beiden Grundsteller entkoppelt?", f:[6,6,6], abnahme:true},
+          {nr:13, text:"Sind die Dioden im ÜS-Kreis in Ordnung und blinkt BÜ 1 am ÜS bei Dauerbelegung des Einschaltkontaktes?", f:[6,6,6], abnahme:true},
+          {nr:14, text:"Ist bei mehr als 4 Straßensignalen und angeschaltetem Rü4-Relais die Sperrwirkung der Dioden im Lampenstromkreis vorhanden?", f:[6,6,6], abnahme:true}
+        ]},
+        { name: "2.3 Lo-Anlagen mit Lichtzeichen", items: [
+          {nr:15, text:"Ist nach dem Einschalten das Relais SS2I angezogen und bleibt das Rotlicht nach Entfernen der Sicherung 3 über Sicherung 4 bestehen?", f:[6,6,6], abnahme:true},
+          {nr:16, text:"Zieht das Relais SS2I ausschließlich über den Relaiskontakt SS2-21/22 an (Diode 18 in Ordnung)?", f:[6,6,6], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V06",
+      titel: "Schalteinrichtungen von Lo-Anlagen Bauform SchuB",
+      bauteil: "Schalteinrichtung – Lo-Anlagen (SchuB)",
+      stand: "B35",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Reinigen der Schalteinrichtung.", f:[12,12,12]},
+          {nr:2, text:"Reinigen Gruppenabdeckglas.", f:[null,12,12]}
+        ]},
+        { name: "2. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:3, text:"Sind die Bauteile der Schalteinrichtung in einwandfreiem Zustand?", f:[12,12,12], abnahme:true},
+          {nr:4, text:"Sind die Relaiskontakte in ordnungsgemäßem Zustand?", f:[6,6,6], abnahme:true},
+          {nr:5, text:"Sind Klemmen und Sicherungen (insb. Sicherung 1) nicht oxidiert? Bei Ersatz nur neuwertige Sicherungen verwenden.", f:[6,6,6], abnahme:true},
+          {nr:6, text:"Sind die Schaltbrücken nach Schaltplan eingelegt?", abnahme:true},
+          {nr:7, text:"Stimmt die freie Schaltung mit den Plänen überein?", abnahme:true},
+          {nr:8, text:"Ist die Anlage erdfrei?", f:[6,6,6], abnahme:true},
+          {nr:9, text:"Entsprechen die Zeitwerte der Zeitkreise den geforderten Werten? (Meßblatt 89219)", f:[6,6,6], abnahme:true}
+        ]},
+        { name: "2.2 Funktionsprüfungen", items: [
+          {nr:10, text:"Sind die Funktionen der Anlage für alle vorkommenden Betriebsfälle in Ordnung?", abnahme:true},
+          {nr:11, text:"Bleiben die Straßensignale durch jeden der beiden Grundsteller allein eingeschaltet?", f:[6,6,6], abnahme:true},
+          {nr:12, text:"Sind die Dioden im ÜS-Kreis in Ordnung und blinkt BÜ 1 am ÜS bei Dauerbelegung des Einschaltkontaktes?", f:[6,6,6], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V07",
+      titel: "Fernüberwachungseinrichtung – FÜ 60 – im Stellwerk",
+      bauteil: "Fernüberwachung – FÜ 60 (im Stellwerk)",
+      stand: "B35",
+      abschnitte: [
+        { name: "1. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:1, text:"Sind alle Bauteile in einwandfreiem Zustand?", f:[24,24,24], abnahme:true},
+          {nr:2, text:"Sind Lampenzieher und die richtigen Ersatzglühlampen vorhanden?", abnahme:true},
+          {nr:3, text:"Stimmen Tasten, Melder und Bezeichnungen mit den geprüften Plänen überein?", abnahme:true},
+          {nr:4, text:"Sind die Beschriftungen deutlich lesbar?", abnahme:true}
+        ]},
+        { name: "1.2 Funktionsprüfung", items: [
+          {nr:5, text:"Wirkt die Fehler- und Störungsprüfung?", f:[6,6,6], abnahme:true},
+          {nr:6, text:"Leuchtet in Grundstellung der Melder \"Ordnung\"?", f:[6,6,6], abnahme:true},
+          {nr:7, text:"Leuchtet bei eingeschalteter Anlage der Melder \"Ordnung\" und ggf. \"Ein\"?", f:[6,6,6], abnahme:true},
+          {nr:8, text:"Leuchtet bei Abfall des Fehler-Relais der Melder \"Fehler\", erlischt \"Ordnung\" und wird dies akustisch angezeigt?", f:[6,6,6], abnahme:true},
+          {nr:9, text:"Leuchtet bei Abfall des Störungs-Relais der Melder \"Störung\", erlischt \"Ordnung\" und wird dies akustisch angezeigt?", f:[6,6,6], abnahme:true},
+          {nr:10, text:"Kann jede akustische Anzeige abgeschaltet werden?", f:[6,6,6], abnahme:true},
+          {nr:11, text:"LfÜ auslösen – korrekte Anzeige?", f:[6,6,6], abnahme:true},
+          {nr:12, text:"Ist die Fernüberwachung richtig abgesichert?", abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V08",
+      titel: "Fernüberwachungseinrichtung EBÜT und rechnergesteuerte BÜSA",
+      bauteil: "Fernüberwachung – EBÜT / rechnergesteuerte BÜSA",
+      stand: "B42",
+      abschnitte: [
+        { name: "1. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:1, text:"Sind alle Bauteile in einwandfreiem Zustand?", f:[24,24,24], abnahme:true},
+          {nr:2, text:"Sind Lampenzieher und die richtigen Ersatzglühlampen vorhanden?", abnahme:true},
+          {nr:3, text:"Stimmen Tasten, Melder und Bezeichnungen mit den geprüften Plänen überein?", abnahme:true},
+          {nr:4, text:"Sind die Beschriftungen deutlich und lesbar?", abnahme:true}
+        ]},
+        { name: "1.2 Funktionsprüfung", items: [
+          {nr:5, text:"Wirkt die Prüftaste PT?", f:[6,6,6], abnahme:true},
+          {nr:6, text:"Jede Taste einzeln gedrückt halten: spricht Tastenüberwachung nach 6–15 Sek. an (fällt UM1F ab)?", f:[6,6,6], abnahme:true},
+          {nr:7, text:"Ist die STÖRT mit Vergreifschutzkappe abgedeckt?", abnahme:true},
+          {nr:8, text:"Leuchtet in Grundstellung der Melder \"keine Störung\"?", f:[6,6,6], abnahme:true},
+          {nr:9, text:"Leuchten bei Abfall des UM1-Relais \"keine Störung\", \"Fehler\" und wird dies akustisch angezeigt?", f:[6,6,6], abnahme:true},
+          {nr:10, text:"Leuchtet bei Abfall des Ü1-Relais \"Störung\", erlischt \"keine Störung\" akustisch angezeigt?", f:[6,6,6], abnahme:true},
+          {nr:11, text:"Leuchten bei eingeschalteter Anlage \"keine Störung\" und \"Ein\"?", f:[6,6,6], abnahme:true},
+          {nr:12, text:"Leuchten bei Abfall UM11-Relais \"keine Störung\", \"Fehler\", \"Ein\" akustisch angezeigt?", f:[6,6,6], abnahme:true},
+          {nr:13, text:"Leuchtet bei Abfall Ü2-Relais \"Störung\", erlöschen \"keine Störung\"/\"Ein\" akustisch angezeigt?", f:[6,6,6], abnahme:true},
+          {nr:14, text:"Leuchten bei Zeitüberschreitungsmeldung \"keine Störung\", blinken \"Ein\"/\"ZÜ\" akustisch angezeigt?", f:[6,6,6], abnahme:true},
+          {nr:15, text:"Kann jede akustische Anzeige abgeschaltet werden?", abnahme:true},
+          {nr:16, text:"LfÜ auslösen – korrekte Anzeige?", f:[6,6,6], abnahme:true},
+          {nr:17, text:"Ist die Fernüberwachung nach Schaltplan abgesichert?", abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V11",
+      titel: "Überwachungssignale",
+      bauteil: "Überwachungssignale (BÜ 0/BÜ 1, So 16a/So 16b)",
+      stand: "B35",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Signallaterne innen reinigen.", f:[12,12,12]},
+          {nr:2, text:"Signallaterne außen und ggf. Schaltkasten reinigen.", f:[6,6,6]},
+          {nr:3, text:"Scharniere und Verschlusseinrichtung des Schaltkastens ölen.", f:[12,12,12]},
+          {nr:4, text:"Pflanzenwuchs beseitigen."},
+          {nr:5, text:"Laternenaufzugsvorrichtung reinigen (sofern vorhanden).", f:[12,12,12]},
+          {nr:6, text:"Mastschild reinigen.", f:[6,6,6]}
+        ]},
+        { name: "2. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:7, text:"Ist das Signal profilfrei aufgestellt?", abnahme:true},
+          {nr:8, text:"Stimmt der Standort mit dem Lageplan überein, Abstand zum BÜ eingehalten?", abnahme:true},
+          {nr:9, text:"Ist der Standplatz angeschüttet und planiert?", abnahme:true},
+          {nr:10, text:"Sind Eckankerschrauben vergossen und korrosionsgeschützt?", abnahme:true},
+          {nr:11, text:"Ist der Betonfuß mit Sand verfüllt?", abnahme:true},
+          {nr:12, text:"Bei Böschungen: Einfassung und ggf. Schutzgeländer vorhanden?", abnahme:true}
+        ]},
+        { name: "2.2 Signalmast", items: [
+          {nr:13, text:"Ist der Mast lotrecht montiert und fest verschraubt?", f:[12,12,12], abnahme:true},
+          {nr:14, text:"Ist der Mast geerdet (nur elektrifizierte Strecken)?", f:[12,12,12], abnahme:true},
+          {nr:15, text:"Ist der Korrosionsschutz ausreichend?", f:[24,24,24], abnahme:true},
+          {nr:16, text:"Ist das Signal nach Lageplan beschriftet?", abnahme:true},
+          {nr:17, text:"Sind Mast- und Zusatzschilder fest montiert, unbeschädigt, sauber?", f:[24,24,24], abnahme:true},
+          {nr:18, text:"Sind Steigkabel zu den Optiken geschützt verlegt und unbeschädigt?", f:[24,24,24], abnahme:true}
+        ]},
+        { name: "2.3 Signalschaltkasten BÜ 0/BÜ 1", items: [
+          {nr:19, text:"Ist der Schaltkasten in Ordnung (Montage, Federwirkung, Schließeinrichtung, Türabdichtung)?", f:[24,24,24], abnahme:true},
+          {nr:20, text:"Sind Kabel dicht eingeführt und nicht benötigte Öffnungen abgedichtet?", f:[24,24,24], abnahme:true},
+          {nr:21, text:"Be-/Entlüftung vorhanden, Bauteile trocken, sauber, unbeschädigt?", f:[24,24,24], abnahme:true},
+          {nr:22, text:"Alle Schraubklemmen fest angezogen, Schaltplan beiliegend?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.4 Signalschirm BÜ 0/BÜ 1", items: [
+          {nr:23, text:"Schirm, Laterne, Schuten richtig befestigt und unbeschädigt?", f:[12,12,12], abnahme:true},
+          {nr:24, text:"Anstrich bzw. rückstrahlende Folie in Ordnung?", f:[12,12,12], abnahme:true},
+          {nr:25, text:"Richtige Streuscheiben/Farbgläser eingebaut und unbeschädigt?", f:[12,12,12], abnahme:true},
+          {nr:26, text:"Deckelklappe leicht zu öffnen/schließen?", f:[12,12,12], abnahme:true},
+          {nr:27, text:"Optik innen sauber, trocken, unbeschädigt, Klemmen fest?", f:[12,12,12], abnahme:true},
+          {nr:28, text:"Federwirkung der Lampenkontaktstifte in Ordnung?", abnahme:true},
+          {nr:29, text:"Richtige Signallampen eingebaut, Lampenströme richtig eingestellt, korrekte Signalbilder nach Einschaltung?", f:[12,12,12], abnahme:true},
+          {nr:30, text:"Ausreichende Signalsicht und optische Ausrichtung in Ordnung?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.5 Signalschirm/Kasten So 16a/So 16b", items: [
+          {nr:32, text:"Signalkasten in Ordnung, Laternen/Schuten richtig befestigt und unbeschädigt?", f:[12,12,12], abnahme:true},
+          {nr:33, text:"Kabel dicht eingeführt, nicht benötigte Öffnungen abgedichtet?", f:[24,24,24], abnahme:true},
+          {nr:34, text:"Be-/Entlüftungen vorhanden, Bauteile trocken, sauber, unbeschädigt?", f:[24,24,24], abnahme:true},
+          {nr:35, text:"Alle Schraubklemmen fest angezogen, Schaltplan beiliegend?", f:[12,12,12], abnahme:true},
+          {nr:36, text:"Korrosionsschutz ausreichend, rückstrahlende Folie (falls vorhanden) in Ordnung?", f:[12,12,12], abnahme:true},
+          {nr:37, text:"Richtige Streuscheiben/Farbgläser eingebaut, unbeschädigt?", f:[12,12,12], abnahme:true},
+          {nr:38, text:"Federung der Lampenkontaktstifte in Ordnung?", abnahme:true},
+          {nr:39, text:"Richtige Signallampen, Lampenströme richtig eingestellt, korrekte Signalbilder?", f:[12,12,12], abnahme:true},
+          {nr:40, text:"Ausreichende Signalsicht, optische Ausrichtung in Ordnung?", f:[12,12,12], abnahme:true},
+          {nr:41, text:"Haupt-/Nebenfadenumschaltung (falls vorhanden) in Ordnung?", abnahme:true}
+        ]},
+        { name: "3. Funktionsprüfung BÜ 0/BÜ 1 und So 16a/So 16b", items: [
+          {nr:42, text:"Wird BÜ1 bzw. So16a fahrtrichtungsabhängig angeschaltet (bei Lo1/57 Pintsch, EBÜT80, rechnergesteuerten BÜSA)?", abnahme:true},
+          {nr:43, text:"Erfolgt kein Signalbild BÜ1 bei HET-Bedienung (bei EBÜT80, EBÜTvB, rechnergesteuerten BÜSA)?", abnahme:true},
+          {nr:44, text:"Wird das Signalbild BÜ1 bzw. So16a beim Befahren der Ausschalteinrichtung gelöscht?", f:[12,12,12], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V12",
+      titel: "Straßensignale",
+      bauteil: "Straßensignale (Andreaskreuz-Standort)",
+      stand: "B35",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Signallaterne außen und Andreaskreuz reinigen.", f:[6,6,6]},
+          {nr:2, text:"Signallaterne innen reinigen.", f:[12,12,12]},
+          {nr:3, text:"Scharniere und Verschlusseinrichtung ölen.", f:[12,12,12]},
+          {nr:4, text:"Pflanzenbewuchs beseitigen.", f:[6,6,6]}
+        ]},
+        { name: "2. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:5, text:"Sind Abstände zu Straße und Gleis nach Lageplan eingehalten?", abnahme:true},
+          {nr:6, text:"Sind Eckankerschrauben vergossen?", abnahme:true},
+          {nr:7, text:"Ist der Betonfuß mit Sand verfüllt und korrosionsgeschützt?", abnahme:true},
+          {nr:8, text:"Liegt die Oberkante des Betonfußes 5 cm über Straßenmitte/Gehweg-Niveau?", abnahme:true}
+        ]},
+        { name: "2.2 Signalmast", items: [
+          {nr:9, text:"Ist der Mast in ordentlichem Zustand (kein Rost, kein schadhafter Anstrich)?", f:[12,12,12], abnahme:true},
+          {nr:10, text:"Steht der Mast lotrecht und ist er fest verschraubt?", f:[12,12,12], abnahme:true},
+          {nr:11, text:"Sind Andreaskreuze, Fußgängerschutzbügel und Hinweispfeil ordnungsgemäß montiert?", f:[12,12,12], abnahme:true},
+          {nr:12, text:"Ist der Mast geerdet (nur elektrifizierte Strecken)?", f:[12,12,12], abnahme:true},
+          {nr:13, text:"Sind obere Mastöffnung und nicht benötigte Bohrungen abgedichtet?", abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V16",
+      titel: "Handschalteinrichtungen der BÜ-Außenanlage",
+      bauteil: "Handschalteinrichtung – BÜ-Außenanlage",
+      stand: "B50",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Pflanzenwuchs beseitigen (bei Bedarf)."},
+          {nr:2, text:"Schaltkasten innen reinigen.", f:[12,12,12]},
+          {nr:3, text:"Scharniere und Schloss ölen.", f:[12,12,12]},
+          {nr:4, text:"Kontakteinsätze reinigen und fetten.", f:[12,12,12]}
+        ]},
+        { name: "2. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:5, text:"Ist der Betonpfosten lotrecht eingebaut?", abnahme:true},
+          {nr:6, text:"Ist die Handschalteinrichtung nach Lageplan eingebaut?", abnahme:true},
+          {nr:7, text:"Ist das Kabelschutzrohr fest montiert und unbeschädigt?", f:[24,24,24], abnahme:true},
+          {nr:8, text:"Ist der Standplatz planiert, befestigt und frei von Pflanzenbewuchs?", f:[24,24,24], abnahme:true},
+          {nr:9, text:"Bei Böschungen: Einfassung/Schutzgeländer vorhanden?", abnahme:true}
+        ]},
+        { name: "2.2 Gehäuse", items: [
+          {nr:10, text:"Gehäuse in Ordnung, ca. 1,6 m über Standplatz befestigt?", f:[24,24,24], abnahme:true},
+          {nr:11, text:"Beschriftung richtig und ordnungsgemäß?", abnahme:true},
+          {nr:12, text:"Schlossabdeckung vorhanden, beweglich, Federwirkung in Ordnung?", f:[24,24,24], abnahme:true},
+          {nr:13, text:"Richtiger Schließzylinder bzw. Schließblech eingebaut?", abnahme:true},
+          {nr:14, text:"Frontplatte befestigt, nicht benutzte Öffnungen abgedeckt?", abnahme:true},
+          {nr:15, text:"Frontplatte/-tür mit einwandfreier Gummiabdichtung, leicht einsetzbar/verschließbar?", f:[24,24,24], abnahme:true},
+          {nr:16, text:"Bei roter Schließung: Schlossabdeckung beweglich?", f:[24,24,24], abnahme:true},
+          {nr:17, text:"Gehäuse innen trocken, Befestigungslöcher abgedichtet, Klemmen fest, Erdkabel dicht eingeführt?", f:[12,12,12], abnahme:true},
+          {nr:18, text:"Sind metallisches Schaltgehäuse und Kabelschutzrohr geerdet (nur elektrifiziert)?", f:[12,12,12], abnahme:true},
+          {nr:"18a", text:"Ist die Verdrahtung nach Schaltung ausgeführt?", abnahme:true}
+        ]},
+        { name: "2.3–2.6 Funktionskontrolle Tasten", items: [
+          {nr:19, text:"Wirkt die Schlüsseltaste bei geschlossenem Deckel/Halbstellung?", f:[6,6,6], abnahme:true},
+          {nr:20, text:"Federt die Taste nach Loslassen selbsttätig in Grundstellung zurück?", f:[6,6,6], abnahme:true},
+          {nr:21, text:"Bewirkt jede HET-Bedienung (90°) eine gleisbezogene Einschaltung?", f:[6,6,6], abnahme:true},
+          {nr:22, text:"Schaltet die Ausschalteinrichtung die Anlage gleisbezogen aus?", f:[6,6,6], abnahme:true},
+          {nr:23, text:"Hilfsschalter HS (180°): schaltet ein/aus wie vorgesehen?", f:[6,6,6], abnahme:true},
+          {nr:24, text:"Schutzglas/Schute der Überwachungslampe unbeschädigt?", f:[6,6,6], abnahme:true},
+          {nr:25, text:"Richtige Signallampe eingesetzt, Helligkeit in Ordnung?", f:[6,6,6], abnahme:true},
+          {nr:26, text:"Leuchtet nach UT-Bedienung (90°) die ÜL (EBÜT)?", f:[6,6,6], abnahme:true},
+          {nr:27, text:"Sind Einschaltkontakte bei anschließender Belegung unwirksam?", f:[6,6,6], abnahme:true},
+          {nr:28, text:"Schaltet die Anlage nach Erlöschen der ÜL und erneutem Belegen ein?", f:[6,6,6], abnahme:true},
+          {nr:29, text:"Schaltet nach RS-Bedienung (180°) ein und blinkt ÜL bei geschlossenen Schranken?", f:[6,6,6], abnahme:true},
+          {nr:30, text:"Wird ÜL nach Zurückdrehen des RS dunkel und schaltet die Anlage aus?", f:[6,6,6], abnahme:true},
+          {nr:31, text:"WK befahren – korrekte Reaktion?", f:[6,6,6], abnahme:true},
+          {nr:32, text:"Schaltet nach ET-Bedienung (90°) ein und leuchtet ÜL nach Verzögerung?", f:[6,6,6], abnahme:true},
+          {nr:33, text:"Erlischt die ÜL wie vorgesehen?", f:[6,6,6], abnahme:true},
+          {nr:34, text:"Schaltet nach AT-Bedienung (90°) bei eingeschalteter Anlage (ET) aus?", f:[6,6,6], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V17",
+      titel: "BÜ-Betonschalthaus",
+      bauteil: "Schalthaus – BÜ-Betonschalthaus",
+      stand: "B48",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Pflanzenwuchs im Bereich Zugang/um das Haus beseitigen (nach Bedarf)."},
+          {nr:2, text:"Scharniere und Schließung ölen.", f:[12,12,12]},
+          {nr:3, text:"Belüftung und Fußrost reinigen.", f:[12,12,12]},
+          {nr:4, text:"Schalthausfußboden reinigen.", f:[12,12,12]},
+          {nr:5, text:"Kabelabschlussleiste reinigen.", f:[12,12,12]},
+          {nr:6, text:"Filtermatten auswechseln.", f:[48,48,48]}
+        ]},
+        { name: "2. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:7, text:"Ist das Schalthaus nach Lageplan aufgestellt?", abnahme:true},
+          {nr:8, text:"Steht das Schalthaus lotrecht und ist es unbeschädigt?", f:[24,24,24], abnahme:true},
+          {nr:9, text:"Ist der Zugang unfallsicher, planiert, befestigt und frei von Pflanzenwuchs, Fundamente angefüllt/eingesplittet?", f:[24,24,24], abnahme:true},
+          {nr:10, text:"Ist zwischen Fundament und Schalthaus Dachpappe als Zwischenlage eingebaut?", abnahme:true},
+          {nr:11, text:"Sind Öffnungen für Aufhängeösen korrosionsgeschützt und abgedichtet?", abnahme:true},
+          {nr:12, text:"Ist das Schalthaus ordnungsgemäß geerdet, Erdwiderstand ≤ 100 Ω?", f:[12,12,12], abnahme:true},
+          {nr:13, text:"Ist der BÜ ordnungsgemäß beschriftet (Kennzeichentafel/am Schalthaus)?", abnahme:true},
+          {nr:14, text:"Ist ein Außenfernsprecher mit Rufzeichentafel aufgestellt?", abnahme:true}
+        ]},
+        { name: "2.2 Innenanlage", items: [
+          {nr:15, text:"Sind Türschloss (DB-Schließung), Türgriff und Zusatzverriegelungen funktionsfähig?", f:[24,24,24], abnahme:true},
+          {nr:16, text:"Türabdichtung in Ordnung, Türblatt mit Türrahmen mittels Kupferband verbunden?", f:[12,12,12], abnahme:true},
+          {nr:17, text:"Ist der Türfeststeller (Sicherungskette) vorhanden?", abnahme:true},
+          {nr:18, text:"Sind Lüftungsöffnungen sauber, Fliegengitter/-gaze eingebaut?", f:[12,12,12], abnahme:true},
+          {nr:19, text:"Innenanstrich und Beleuchtung in Ordnung?", f:[24,24,24], abnahme:true},
+          {nr:20, text:"Ist die Gummiisoliermatte sauber und unbeschädigt?", f:[24,24,24], abnahme:true},
+          {nr:21, text:"Ist ein Innenfernsprecher vorhanden?", abnahme:true},
+          {nr:22, text:"Ist die Netzzuleitung in Schutzrohr verlegt?", abnahme:true},
+          {nr:23, text:"Sind alle Kabeleinführungen abgedichtet?", abnahme:true},
+          {nr:24, text:"Sind alle Erdkabel ordnungsgemäß an die Erdsammelschiene angeschlossen?", abnahme:true},
+          {nr:25, text:"Ist die Innenraumverkabelung inkl. Kabelkanäle ordnungsgemäß ausgeführt?", abnahme:true},
+          {nr:26, text:"Sind die Gestelle isoliert aufgestellt?", abnahme:true},
+          {nr:27, text:"Sind Gleichrichter/Gestelle/Relaisgruppen fest verschraubt und richtig beschriftet?", f:[24,24,24], abnahme:true},
+          {nr:28, text:"Sind Gestelle und Gleichrichter an die Erdsammelschiene angeschlossen?", abnahme:true},
+          {nr:29, text:"Liegt ein vollständiger Plansatz auf?", abnahme:true},
+          {nr:30, text:"Sind Batterienachweis sowie Daten-/Meßblätter vorhanden?", abnahme:true},
+          {nr:31, text:"Sind nur die notwendigen Verbrauchsstoffe vorhanden und sachgemäß gelagert?", abnahme:true},
+          {nr:32, text:"Sind Hilfsbedienungseinrichtungen für Schrankenantriebe vorhanden und nutzbar?", f:[24,24,24], abnahme:true},
+          {nr:33, text:"Ist der FI-Schutzschalter funktionsfähig (Prüftaste drücken)?", f:[6,6,6], abnahme:true},
+          {nr:34, text:"Ist die Überspannungsschutzeinrichtung in Ordnung?", f:[6,6,6], abnahme:true},
+          {nr:35, text:"Ist die Kabelabschlussleiste sauber und unbeschädigt?", f:[12,12,12], abnahme:true},
+          {nr:36, text:"Ist die Relaisanlage erdfrei? (siehe Ril 892.9229 Anlagen 40/50)", f:[6,6,6], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V18",
+      titel: "BÜ-Metallschalthaus Bauform Scheidt & Bachmann",
+      bauteil: "Schalthaus – BÜ-Metallschalthaus (S&B)",
+      stand: "B48",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Pflanzenwuchs im Bereich Zugang/um das Haus beseitigen (nach Bedarf)."},
+          {nr:2, text:"Scharniere und Schließung fetten.", f:[24,24,24]},
+          {nr:3, text:"Belüftung reinigen.", f:[24,24,24]},
+          {nr:4, text:"Schalthausfußboden reinigen.", f:[24,24,24]},
+          {nr:5, text:"Kabelabschlussgestell reinigen.", f:[24,24,24]},
+          {nr:6, text:"Filtermatten auswechseln.", f:[48,48,48]}
+        ]},
+        { name: "2. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:7, text:"Ist das Schalthaus nach Lageplan aufgestellt?", abnahme:true},
+          {nr:8, text:"Steht das Schalthaus lotrecht und ist es unbeschädigt?", f:[24,24,24], abnahme:true},
+          {nr:9, text:"Ist der Zugang unfallsicher planiert/befestigt, Pflanzenbewuchs entfernt?", f:[24,24,24], abnahme:true},
+          {nr:10, text:"Sind die Schalthausfundamente angefüllt und eingesplittet (nur bei Aufsetzen auf Fundament)?", abnahme:true},
+          {nr:11, text:"Ist die Dachhaube aufgesetzt und befestigt?", abnahme:true},
+          {nr:12, text:"Ist das Schalthaus ordnungsgemäß geerdet, Erdwiderstand ≤ 100 Ω?", f:[12,12,12], abnahme:true},
+          {nr:13, text:"Bei Blitzgefährdung: Erdungsmaßnahmen nach Schreiben 23.10.1997 beachtet?", abnahme:true},
+          {nr:14, text:"Ist der BÜ ordnungsgemäß beschriftet?", abnahme:true}
+        ]},
+        { name: "2.2 Innenanlage", items: [
+          {nr:15, text:"Türschloss (DB-Schließung) und Türgriff funktionsfähig und in Ordnung?", f:[24,24,24], abnahme:true},
+          {nr:16, text:"Türabdichtung in Ordnung, Türblatt mit Türrahmen mittels Kabel verbunden?", f:[24,24,24], abnahme:true},
+          {nr:17, text:"Ist der Sturmhaken vorhanden?", abnahme:true},
+          {nr:18, text:"Sind Lüftungsöffnungen sauber, Fliegengitter/-gaze eingebaut?", f:[24,24,24], abnahme:true},
+          {nr:19, text:"Ist die Beleuchtung in Ordnung?", f:[24,24,24], abnahme:true},
+          {nr:20, text:"Ist die Gummiisoliermatte sauber und unbeschädigt?", f:[24,24,24], abnahme:true},
+          {nr:21, text:"Ist die Netzzuleitung in Schutzrohr verlegt?", abnahme:true},
+          {nr:22, text:"Sind alle Kabeleinführungen abgedichtet?", abnahme:true},
+          {nr:23, text:"Sind alle Erdkabel ordnungsgemäß an die Erdsammelschiene angeschlossen?", abnahme:true},
+          {nr:24, text:"Ist die Innenraumverkabelung inkl. Kabelkanäle ordnungsgemäß ausgeführt?", abnahme:true},
+          {nr:25, text:"Sind Schaltschränke und Gleichrichter isoliert aufgehängt?", abnahme:true},
+          {nr:26, text:"Sind Gleichrichter/Schaltschränke fest verschraubt und richtig beschriftet?", f:[24,24,24], abnahme:true},
+          {nr:27, text:"Sind Schaltschränke/Gleichrichter an die Erdsammelschiene angeschlossen?", abnahme:true},
+          {nr:28, text:"Liegt ein vollständiger Plansatz auf?", abnahme:true},
+          {nr:29, text:"Sind Batterienachweis sowie Daten-/Meßblätter vorhanden?", abnahme:true},
+          {nr:30, text:"Sind nur die notwendigen Verbrauchsstoffe vorhanden und sachgemäß gelagert?", abnahme:true},
+          {nr:31, text:"Sind Hilfsbedienungseinrichtungen für Schrankenantriebe vorhanden und nutzbar?", f:[24,24,24], abnahme:true},
+          {nr:32, text:"Ist der FI-Schutzschalter funktionsfähig (Prüftaste drücken)?", f:[6,6,6], abnahme:true},
+          {nr:33, text:"Ist die Überspannungsschutzeinrichtung in Ordnung?", f:[6,6,6], abnahme:true},
+          {nr:34, text:"Ist das Kabelabschlussgestell sauber und unbeschädigt?", f:[12,12,12], abnahme:true},
+          {nr:35, text:"Ist die Relaisanlage erdfrei? (siehe Ril 892.9229 Anlage 40/50)", f:[6,6,6], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V20",
+      titel: "Elektrohydraulische Schrankensäulenantriebe",
+      bauteil: "Schrankenantrieb – elektrohydraulisch (Säule)",
+      stand: "B35",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Pflanzenwuchs beseitigen (nach Bedarf)."},
+          {nr:3, text:"Antrieb innen reinigen.", f:[6,6,6]},
+          {nr:4, text:"Antrieb nach Wartungsanleitung schmieren.", f:[6,6,6]},
+          {nr:5, text:"Führungskulissen fetten.", f:[6,6,6]},
+          {nr:6, text:"Abdrückbolzen fetten.", f:[6,6,6]}
+        ]},
+        { name: "2. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:7, text:"Abstände zu Straße/Gleis und Ausrichtung der Schranke nach Lageplan eingehalten?", abnahme:true},
+          {nr:8, text:"Eckankerschrauben vergossen und korrosionsgeschützt?", abnahme:true},
+          {nr:9, text:"Ist der Betonfuß mit Sand verfüllt?", abnahme:true},
+          {nr:10, text:"Oberkante Betonfuß 50 mm über Gehweg/Straßenmitte?", abnahme:true}
+        ]},
+        { name: "2.2 Schrankenlagerung", items: [
+          {nr:11, text:"Ist der Korrosionsschutz ausreichend?", f:[12,12,12], abnahme:true},
+          {nr:12, text:"Schrankenlagerung vollständig, fest verschraubt, unbeschädigt?", f:[12,12,12], abnahme:true},
+          {nr:13, text:"Ist die Schrankenlagerplatte verstiftet (SchuB)?", abnahme:true},
+          {nr:14, text:"Gegengewichte fest verschraubt und in Ordnung?", f:[12,12,12], abnahme:true},
+          {nr:15, text:"Rohraufnahme für Hilfsbedienung vorhanden und fest verschraubt?", f:[24,24,24], abnahme:true},
+          {nr:16, text:"Sind die Gewindestangen gekürzt?", abnahme:true},
+          {nr:17, text:"Federkörper (falls vorhanden) verschraubt, gekontert, Anstrich in Ordnung?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.3 Antrieb (außen)", items: [
+          {nr:18, text:"Steht der Antrieb lotrecht, fest verschraubt, unbeschädigt?", f:[24,24,24], abnahme:true},
+          {nr:19, text:"Ist der Korrosionsschutz ausreichend?", f:[12,12,12], abnahme:true},
+          {nr:20, text:"Antrieb nach Lageplan beschriftet, Schild für Handbedienung vorhanden?", abnahme:true},
+          {nr:21, text:"Ist der Antrieb geerdet (nur elektrifizierte Strecken)?", f:[24,24,24], abnahme:true},
+          {nr:22, text:"Schließung funktionsfähig, Schlossabdeckung in Ordnung?", f:[12,12,12], abnahme:true},
+          {nr:23, text:"Antriebsverkleidungen, Riegel, Verschlüsse unbeschädigt und leichtgängig?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.4 Antrieb (innen)", items: [
+          {nr:24, text:"Typenschild vorhanden, Bauteile sauber, trocken, unbeschädigt?", f:[6,6,6], abnahme:true},
+          {nr:25, text:"Ist der Antrieb öldicht?", f:[6,6,6]},
+          {nr:26, text:"Ölbehälter aufgefüllt, Öl in Einfüllöffnung sichtbar (offene Stellung)?", f:[6,6,6], abnahme:true},
+          {nr:27, text:"Ist das Hydrauliksystem luftfrei (Öl nicht schäumend)?", f:[6,6,6], abnahme:true},
+          {nr:28, text:"Beschriftungen am Steuerblock vorhanden?", abnahme:true},
+          {nr:30, text:"Kolbenstange ohne Riefen, dünner Ölfilm erkennbar?", f:[6,6,6], abnahme:true},
+          {nr:31, text:"Führungskulissen gefettet?", f:[24,24,24], abnahme:true},
+          {nr:32, text:"Abdrückbolzen gefettet?", f:[24,24,24], abnahme:true},
+          {nr:33, text:"Abdrückbolzen bei geschlossener Schranke in gleicher Höhe?", f:[6,6,6], abnahme:true},
+          {nr:34, text:"Wirken die Kraftspeicherfedern ordnungsgemäß (nicht gebrochen)?", f:[6,6,6], abnahme:true},
+          {nr:35, text:"Baumwellenlager nicht ausgeschlagen, Kupfererdungsband mit Rahmen verbunden?", f:[6,6,6], abnahme:true},
+          {nr:36, text:"Bewegliche Teile an Schmierstellen gemäß Wartungsanleitung geschmiert?", f:[24,24,24], abnahme:true},
+          {nr:37, text:"Endschalter und Anschläge fest montiert?", f:[6,6,6], abnahme:true},
+          {nr:38, text:"Kollektor im Antriebsmotor nicht eingelaufen, Kohlebürsten ausreichend lang?", f:[12,12,12]},
+          {nr:39, text:"Erdkabel abgefangen/unbeschädigt, Innenkabel ordnungsgemäß verlegt?", abnahme:true},
+          {nr:40, text:"Ist der Verdrahtungsplan im Antrieb vorhanden?", abnahme:true},
+          {nr:41, text:"Alle Schraubklemmen fest angezogen?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.5 Funktionsprüfung", items: [
+          {nr:42, text:"Schalten Endschalter den Motor vor Erreichen mechanischer Anschläge ab?", f:[6,6,6], abnahme:true},
+          {nr:43, text:"Schranke gemäß Handbedienungs-Anweisung frei beweg- und in offener Stellung feststellbar?", f:[6,6,6], abnahme:true},
+          {nr:44, text:"Motorankerstromkreis unterbrechen, Anlage einschalten – bewegt sich Schranke aus oberer Endlage?", f:[6,6,6], abnahme:true},
+          {nr:45, text:"Werden Straßensignale angeschaltet, wenn Schranke obere Endlage verlässt?", f:[6,6,6], abnahme:true},
+          {nr:46, text:"Bleiben Straßensignale eingeschaltet, wenn nach Ausschalten Schranke geschlossen bleibt?", f:[6,6,6], abnahme:true},
+          {nr:47, text:"Ist der Motorschutz wirksam?", f:[6,6,6], abnahme:true},
+          {nr:48, text:"Sind Verriegelungs-/Entriegelungsmagnete (soweit vorhanden) funktionsfähig?", f:[6,6,6], abnahme:true},
+          {nr:49, text:"Entsprechen die Betriebsströme den geforderten Werten?", f:[12,12,12], abnahme:true},
+          {nr:50, text:"Sind Schließ- und Öffnungszeiten eingehalten?", f:[6,6,6], abnahme:true},
+          {nr:51, text:"Sind die max. Ankerströme (nach Herstellerangabe) eingehalten?", f:[12,12,12]}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V21",
+      titel: "Schrankenanbauantrieb (Siemens)",
+      bauteil: "Schrankenantrieb – Anbauantrieb (Siemens)",
+      stand: "B35",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Pflanzenwuchs beseitigen (nach Bedarf)."},
+          {nr:2, text:"Antrieb innen reinigen.", f:[6,6,6]},
+          {nr:3, text:"Antrieb und Schrankengestell nach Schmierplan schmieren.", f:[6,6,6]}
+        ]},
+        { name: "2. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:4, text:"Ist der Anbauantrieb nach Schmierplan geschmiert?", f:[24,24,24], abnahme:true},
+          {nr:5, text:"Ist das Schrankengestell geschmiert?", f:[24,24,24], abnahme:true},
+          {nr:6, text:"Schalten die Endlagenkontakte in beiden Endlagen einwandfrei?", f:[6,6,6], abnahme:true},
+          {nr:7, text:"Wirkt bei Schlüsseldrehung die mechanische Verriegelung/Festhaltung?", f:[6,6,6], abnahme:true},
+          {nr:8, text:"Wirkt (wo vorhanden) die elektrische Festhaltung/Verriegelung bei Tastenbedienung?", f:[6,6,6], abnahme:true},
+          {nr:9, text:"Fällt die Schranke bei Nottaste/Stromunterbrechung, und ist sie dann stromlos aufwerfbar?", f:[6,6,6], abnahme:true},
+          {nr:10, text:"Liegt der Ankerstrom beim Schließen zwischen 2–8 A?", f:[12,12,12], abnahme:true},
+          {nr:11, text:"Liegt der Ankerstrom beim Öffnen zwischen 4–10 A?", f:[12,12,12], abnahme:true},
+          {nr:12, text:"Liegt der Feldstrom beim Schließen/Öffnen zwischen 2,5–3,2 A?", f:[12,12,12], abnahme:true},
+          {nr:13, text:"Betriebsströme der Magnete bei 36V: Haltemagnet 270mA±10%, Verriegelungsmagnet 0,9–1A, Entriegelungsmagnet 270mA±10%?", abnahme:true},
+          {nr:14, text:"Hat der Bremsbelag der Riegelbremse noch mind. 0,5 mm Überstand über das Halteblech?", f:[6,6,6], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V22",
+      titel: "Elektrischer Schrankenantrieb SEM 610 (Bauform Siemens)",
+      bauteil: "Schrankenantrieb – elektrisch, SEM 610 (Siemens)",
+      stand: "B43",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Pflanzenwuchs beseitigen (nach Bedarf)."},
+          {nr:3, text:"Antrieb innen reinigen.", f:[6,6,6]},
+          {nr:4, text:"Antrieb nach Wartungsanleitung schmieren.", f:[6,6,6]}
+        ]},
+        { name: "2. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:5, text:"Abstände zu Straße/Gleis und Ausrichtung nach Lageplan eingehalten?", abnahme:true},
+          {nr:6, text:"Eckankerschrauben vergossen und korrosionsgeschützt?", abnahme:true},
+          {nr:7, text:"Ist der Betonfuß mit Sand verfüllt?", abnahme:true},
+          {nr:8, text:"Oberkante Betonfuß 50 mm über Gehweg/Straßenmitte?", abnahme:true}
+        ]},
+        { name: "2.2 Schrankenlagerung", items: [
+          {nr:9, text:"Schrankenlagerung vollständig, fest verschraubt, unbeschädigt?", f:[12,12,12], abnahme:true},
+          {nr:10, text:"Ist der Korrosionsschutz ausreichend?", f:[12,12,12], abnahme:true},
+          {nr:11, text:"Gegengewichte fest verschraubt und in Ordnung?", f:[12,12,12], abnahme:true},
+          {nr:12, text:"Rohraufnahme für Hilfsbedienung vorhanden, fest verschraubt und gangbar?", f:[24,24,24], abnahme:true},
+          {nr:13, text:"Sind die Gewindestangen gekürzt?", abnahme:true}
+        ]},
+        { name: "2.3 Antrieb (außen)", items: [
+          {nr:14, text:"Steht der Antrieb lotrecht, fest verschraubt, unbeschädigt?", f:[24,24,24], abnahme:true},
+          {nr:15, text:"Ist der Korrosionsschutz ausreichend?", f:[12,12,12], abnahme:true},
+          {nr:16, text:"Antrieb nach Lageplan beschriftet, Schild für Handbedienung vorhanden?", abnahme:true},
+          {nr:17, text:"Ist der Antrieb geerdet (nur elektrifizierte Strecken)?", f:[24,24,24], abnahme:true},
+          {nr:18, text:"Schließung funktionsfähig, Schlossabdeckung in Ordnung?", f:[12,12,12], abnahme:true},
+          {nr:19, text:"Antriebsverkleidungen, Riegel, Verschlüsse unbeschädigt und leichtgängig?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.4 Antrieb (innen)", items: [
+          {nr:20, text:"Typenschild vorhanden, Bauteile sauber, trocken, unbeschädigt?", f:[6,6,6], abnahme:true},
+          {nr:21, text:"Sind die Masseverbindungen einwandfrei?", f:[6,6,6], abnahme:true},
+          {nr:22, text:"Zahnriemen einschl. Riemenspannung in Ordnung?", f:[6,6,6], abnahme:true},
+          {nr:23, text:"Wirkt die Kraftspeicherfeder ordnungsgemäß (nicht gebrochen)?", f:[6,6,6], abnahme:true},
+          {nr:24, text:"Bewegliche Teile an Schmierstellen gemäß Wartungsanleitung geschmiert?", f:[24,24,24], abnahme:true},
+          {nr:25, text:"Endschalter und Anschläge fest montiert?", f:[6,6,6], abnahme:true},
+          {nr:26, text:"Kollektor im Antriebsmotor nicht eingelaufen, Kohlebürsten ausreichend lang?", f:[12,12,12], abnahme:true},
+          {nr:27, text:"Erdkabel abgefangen/unbeschädigt, Innenkabel ordnungsgemäß verlegt?", abnahme:true},
+          {nr:28, text:"Ist der Verdrahtungsplan im Antrieb vorhanden?", abnahme:true},
+          {nr:29, text:"Alle Schraubklemmen fest angezogen?", f:[12,12,12], abnahme:true},
+          {nr:30, text:"Ist das Baumwellenlager nicht ausgeschlagen?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.5 Funktionsprüfung", items: [
+          {nr:31, text:"Sind Schließ- und Öffnungszeiten eingehalten?", f:[6,6,6], abnahme:true},
+          {nr:32, text:"Funktioniert die Drehmomentbegrenzung (Schrankenbaum)?", f:[6,6,6], abnahme:true},
+          {nr:33, text:"Ist die Einstellung der oberen Endlage korrekt (Baum lässt sich nicht herausdrücken)?", f:[6,6,6], abnahme:true},
+          {nr:34, text:"Sind Endlagenschalter \"Zu\" (Z1, Z2) richtig eingestellt?", f:[6,6,6], abnahme:true},
+          {nr:35, text:"Funktioniert die Aufdrücksperre einwandfrei?", f:[6,6,6], abnahme:true},
+          {nr:36, text:"Schranke gemäß Handbedienungs-Anweisung frei beweg- und in \"geöffnet\" feststellbar?", f:[6,6,6], abnahme:true},
+          {nr:37, text:"Motorankerstromkreis unterbrechen, Anlage einschalten – bewegt sich Schranke aus oberer Endlage?", f:[6,6,6], abnahme:true},
+          {nr:38, text:"Werden Straßensignale angeschaltet, wenn Schranke obere Endlage verlässt?", f:[12,12,12], abnahme:true},
+          {nr:39, text:"Bleiben Straßensignale eingeschaltet, wenn nach Ausschalten Schranke geschlossen bleibt?", f:[12,12,12], abnahme:true},
+          {nr:40, text:"Ist der Motorschutz wirksam?", f:[12,12,12], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315A23",
+      titel: "Elektrischer Schrankenantrieb SPK 6-6 und SPK 10-10 (Pintsch)",
+      bauteil: "Schrankenantrieb – elektrisch, SPK 6-6/10-10 (Pintsch)",
+      stand: "B57",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Pflanzenwuchs beseitigen (nach Bedarf)."},
+          {nr:3, text:"Innenreinigung des Antriebes.", f:[6,6,6]}
+        ]},
+        { name: "2. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:5, text:"Abstände zu Straße/Gleis und Ausrichtung nach Lageplan eingehalten?", abnahme:true},
+          {nr:6, text:"Eckankerschrauben vergossen und korrosionsgeschützt?", abnahme:true},
+          {nr:7, text:"Ist der Betonfuß mit Sand verfüllt?", abnahme:true},
+          {nr:8, text:"Oberkante Betonfuß 50 mm über Gehweg/Straßenmitte?", abnahme:true}
+        ]},
+        { name: "2.2 Schrankenlagerung", items: [
+          {nr:9, text:"Ist der Korrosionsschutz ausreichend?", f:[12,12,12], abnahme:true},
+          {nr:10, text:"Schrankenlagerung vollständig, fest verschraubt, unbeschädigt?", f:[12,12,12], abnahme:true},
+          {nr:11, text:"Gegengewichte fest verschraubt und in Ordnung?", f:[12,12,12], abnahme:true},
+          {nr:12, text:"Rohraufnahme für Hilfsbedienung vorhanden, fest verschraubt, gangbar?", f:[24,24,24], abnahme:true},
+          {nr:13, text:"Sind die Gewindestangen gekürzt?", abnahme:true}
+        ]},
+        { name: "2.3 Antrieb (außen)", items: [
+          {nr:14, text:"Steht der Antrieb lotrecht, fest verschraubt, unbeschädigt?", f:[24,24,24], abnahme:true},
+          {nr:15, text:"Ist der Korrosionsschutz ausreichend?", f:[12,12,12], abnahme:true},
+          {nr:16, text:"Antrieb nach Lageplan beschriftet, Schild für Handbedienung vorhanden?", abnahme:true},
+          {nr:17, text:"Ist der Antrieb geerdet (nur elektrifizierte Strecken)?", f:[24,24,24], abnahme:true},
+          {nr:18, text:"Schließung funktionsfähig, Schlossabdeckung in Ordnung?", f:[12,12,12], abnahme:true},
+          {nr:19, text:"Sind Tür- und Haubenschluss unbeschädigt und leichtgängig?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.4 Antrieb (innen)", items: [
+          {nr:20, text:"Typenschild vorhanden, Bauteile sauber, trocken, unbeschädigt?", f:[6,6,6], abnahme:true},
+          {nr:21, text:"Wirkt die Kraftspeicherfeder ordnungsgemäß (nicht gebrochen)?", f:[6,6,6], abnahme:true},
+          {nr:22, text:"Baumwellenlager nicht ausgeschlagen, Kupfererdungsband mit Rahmen verbunden?", f:[12,12,12], abnahme:true},
+          {nr:23, text:"Bewegliche Teile gemäß Wartungsanleitung (SPK-Beschreibung) geschmiert?", f:[24,24,24], abnahme:true},
+          {nr:24, text:"Endschalter und Anschläge fest montiert?", f:[6,6,6], abnahme:true},
+          {nr:25, text:"Erdkabel abgefangen/unbeschädigt, Verdrahtungsplan im Anschlusskasten vorhanden?", abnahme:true},
+          {nr:27, text:"Alle Schraubklemmen fest angezogen?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.5 Funktionsprüfung", items: [
+          {nr:28, text:"Schalten Endschalter den Motor vor Erreichen mechanischer Anschläge ab?", f:[6,6,6], abnahme:true},
+          {nr:29, text:"Schranke gemäß SPK-Handbedienungsanweisung frei beweg- und in \"geöffnet\" feststellbar?", f:[6,6,6], abnahme:true},
+          {nr:30, text:"Motorsicherung herausnehmen, Anlage einschalten – bewegt sich Schranke aus oberer Endlage?", f:[6,6,6], abnahme:true},
+          {nr:31, text:"Werden Straßensignale angeschaltet, wenn Schranke obere Endlage verlässt?", f:[6,6,6], abnahme:true},
+          {nr:32, text:"Bleiben Straßensignale eingeschaltet, wenn nach Ausschalten Schranke geschlossen bleibt?", f:[6,6,6], abnahme:true},
+          {nr:33, text:"Ist der Motorschutz wirksam?", f:[6,6,6], abnahme:true},
+          {nr:34, text:"Sind Schließ-/Öffnungszeiten eingehalten (SPK 6-6: 6s±1s; SPK 10-10: 6s bzw. 10s ±1s)?", f:[6,6,6], abnahme:true},
+          {nr:35, text:"Sind maximale Ankerströme gemäß Herstellerangaben eingehalten?", f:[6,6,6], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V24",
+      titel: "Elektrohydraulische Schrankensäulenantriebe HSM 10E (Scheidt & Bachmann)",
+      bauteil: "Schrankenantrieb – elektrohydraulisch, HSM 10E (S&B)",
+      stand: "B43",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Pflanzenwuchs beseitigen."},
+          {nr:2, text:"Antrieb innen reinigen.", f:[12,12,12]}
+        ]},
+        { name: "2. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:3, text:"Abstände zu Straße/Gleis und Ausrichtung nach Lageplan eingehalten?", abnahme:true},
+          {nr:4, text:"Eckankerschrauben vergossen und korrosionsgeschützt?", abnahme:true},
+          {nr:5, text:"Ist der Betonfuß mit Sand gefüllt?", abnahme:true},
+          {nr:6, text:"Oberkante Betonfuß 50 mm über Gehweg/Straßenmitte?", abnahme:true}
+        ]},
+        { name: "2.2 Schrankenlagerung", items: [
+          {nr:7, text:"Ist der Korrosionsschutz ausreichend?", f:[12,12,12], abnahme:true},
+          {nr:8, text:"Schrankenlagerung vollständig, fest verschraubt, unbeschädigt?", f:[12,12,12], abnahme:true},
+          {nr:9, text:"Gegengewichte fest verschraubt und in Ordnung?", f:[12,12,12], abnahme:true},
+          {nr:10, text:"Rohraufnahme für Hilfsbedienung vorhanden und fest verschraubt?", abnahme:true},
+          {nr:11, text:"Sind die Gewindestangen gekürzt?", abnahme:true},
+          {nr:12, text:"Federkörper (falls vorhanden) verschraubt, gekontert, Anstrich in Ordnung?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.3 Antrieb (außen)", items: [
+          {nr:13, text:"Steht der Antrieb lotrecht, fest verschraubt, unbeschädigt?", f:[24,24,24], abnahme:true},
+          {nr:14, text:"Ist der Korrosionsschutz ausreichend?", f:[12,12,12], abnahme:true},
+          {nr:15, text:"Ist der Antrieb nach Lageplan beschriftet?", abnahme:true},
+          {nr:16, text:"Ist der Antrieb geerdet (nur elektrifizierte Strecken)?", f:[24,24,24], abnahme:true},
+          {nr:17, text:"Sind Tür und Haube unbeschädigt und leichtgängig?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.4 Antrieb (innen)", items: [
+          {nr:18, text:"Typenschild vorhanden, Bauteile sauber, trocken, unbeschädigt?", f:[12,12,12], abnahme:true},
+          {nr:19, text:"Ist der Antrieb öldicht?", f:[12,12,12], abnahme:true},
+          {nr:20, text:"Kolbenstange ohne Riefen, dünner Ölfilm erkennbar?", f:[12,12,12], abnahme:true},
+          {nr:21, text:"Baumwellenlager nicht ausgeschlagen, Kupfererdungsband mit Rahmen verbunden?", f:[12,12,12], abnahme:true},
+          {nr:22, text:"Endanschlagschrauben gekontert, Verriegelungsteil parallel zur Baumwelle?", f:[12,12,12], abnahme:true},
+          {nr:23, text:"Erdkabel abgefangen/unbeschädigt, Innenkabel ordnungsgemäß verlegt?", abnahme:true},
+          {nr:24, text:"Sind beide Stecker an der HSE-B6 mechanisch verriegelt?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.5 Funktionsprüfung", items: [
+          {nr:25, text:"Schranke gemäß Handbedienungs-Anweisung frei beweg- und in offener Stellung feststellbar?", f:[12,12,12], abnahme:true},
+          {nr:26, text:"Hauptschalter HSE-B6 ausschalten – korrekte Reaktion?", f:[6,6,6], abnahme:true},
+          {nr:27, text:"Bleiben Straßensignale eingeschaltet, wenn nach Ausschalten (HSE-B6) Schranke geschlossen bleibt? (entfällt bei BUES 2000)", f:[6,6,6], abnahme:true},
+          {nr:28, text:"Sind Schließ- und Öffnungszeiten eingehalten?", f:[6,6,6], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315A26",
+      titel: "Zugbediente Halbschranken und Haltlichtanlagen Bauart WSSB",
+      bauteil: "Schranken – zugbediente Halbschranken/Haltlicht (WSSB)",
+      stand: "B57",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Baumwellenlager fetten.", f:[6,6,6]},
+          {nr:2, text:"Federglied fetten.", f:[6,6,6]},
+          {nr:3, text:"Baumwellenlager ölen.", f:[6,6,6]},
+          {nr:4, text:"Zahnräder fetten.", f:[12,12,12]},
+          {nr:5, text:"Kontakte der Schalteinrichtung fetten.", f:[12,12,12]},
+          {nr:6, text:"Gleitrollen der Kontakthebel ölen.", f:[6,6,6]},
+          {nr:7, text:"Anlaufkupplung Öl nachfüllen.", f:[24,24,24]},
+          {nr:8, text:"Pflanzenwuchs beseitigen.", f:[12,12,12]},
+          {nr:9, text:"Baumleuchten und Rückstrahler reinigen.", f:[6,6,6]},
+          {nr:10, text:"Schränke und Schaltgestelle reinigen.", f:[6,6,6]},
+          {nr:11, text:"Relais reinigen, leichte Kontaktverbrennungen beseitigen (Justierung nicht verändern).", f:[12,12,12]},
+          {nr:12, text:"Kontakte der Fernüberwachung reinigen.", f:[12,12,12]},
+          {nr:13, text:"Lämpchen der Fernüberwachung wechseln.", f:[6,6,6]}
+        ]},
+        { name: "2.1 Abnahme-/Umbauprüfung, Inspektion – Antrieb", items: [
+          {nr:14, text:"Abstände zu Straße/Gleis nach Lageplan eingehalten?", abnahme:true},
+          {nr:15, text:"Eckankerschrauben vergossen?", abnahme:true},
+          {nr:16, text:"Ist der Betonfuß mit Sand verfüllt?", abnahme:true},
+          {nr:17, text:"Oberkante Betonfuß in Höhe Schienenoberkante?", abnahme:true},
+          {nr:18, text:"Ist der Endverschluss vergossen?", abnahme:true},
+          {nr:19, text:"Kabelaustrittsöffnung mit Vergussmasse vergossen, Betonfläche innerhalb Antriebsfuß bedeckt?", f:[12,12,12], abnahme:true},
+          {nr:20, text:"Liegt der Schrankenbaum in Sperrstellung waagerecht?", f:[12,12,12], abnahme:true},
+          {nr:21, text:"Ist die Antriebsverriegelung in senkrechter Baumstellung wirksam?", f:[12,12,12], abnahme:true},
+          {nr:22, text:"Keine Pendelbewegung des Baumes am Ende der Bewegung?", f:[12,12,12], abnahme:true},
+          {nr:23, text:"Ist die Bewegungsdauer von 10±2s eingehalten?", abnahme:true},
+          {nr:24, text:"Liegt der Motorstrom beim Dauergleiten der Lamellenkupplung zwischen 1,2–2,0 A?", f:[12,12,12], abnahme:true},
+          {nr:25, text:"Kollektor im Antriebsmotor nicht eingelaufen, Kohlebürsten lang genug?", f:[12,12,12], abnahme:true},
+          {nr:26, text:"Schließen Verschlussdeckel für Getriebe und Endverschluss dicht?", f:[12,12,12], abnahme:true},
+          {nr:27, text:"Ist die Entlüftung gewährleistet?", f:[6,6,6], abnahme:true},
+          {nr:28, text:"Sind die Schlösser gangbar?", f:[6,6,6], abnahme:true},
+          {nr:29, text:"Weisen die Schaltkontakte keine Mängel auf?", f:[12,12,12], abnahme:true},
+          {nr:30, text:"Kann sich der Schrankenbaum ungehindert bewegen?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.2 Schränke und Schaltgestelle", items: [
+          {nr:31, text:"Sind Schränke/Schaltgestelle sauber und staubfrei?", f:[12,12,12], abnahme:true},
+          {nr:32, text:"Schließen die Türen dicht?", f:[12,12,12], abnahme:true},
+          {nr:33, text:"Gewährleisten Verriegelung und Schlösser einen einwandfreien Verschluss?", f:[12,12,12], abnahme:true},
+          {nr:34, text:"Ist die Erdverbindung Gestell–Schrank–Gleis vorhanden?", f:[12,12,12], abnahme:true},
+          {nr:35, text:"Funktioniert die Schrankbeleuchtung?", f:[12,12,12], abnahme:true},
+          {nr:36, text:"Stromkreise mit genehmigten Sicherungen abgesichert?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.3 Relaisanlage", items: [
+          {nr:37, text:"Ist die Anlage erdfrei? (siehe Prüfanweisung Erdfreiheit)", f:[6,6,6], abnahme:true},
+          {nr:38, text:"Keine sichtbaren Mängel an Relais (Gangbarkeit Anker, Kontaktfedern, Kontaktflächen)?", f:[12,12,12], abnahme:true},
+          {nr:39, text:"Stimmen Verzögerungszeiten der Relais mit Sollwerten im Messblatt überein?", f:[12,12,12], abnahme:true},
+          {nr:40, text:"Stimmen durch Widerstände einstellbare Strom-/Spannungswerte bei Nennspannung?", f:[12,12,12], abnahme:true},
+          {nr:41, text:"Hat der Pendelblinker leichten, gleichmäßigen, selbstständigen Lauf?", f:[12,12,12], abnahme:true},
+          {nr:42, text:"Sitzen Quecksilberröhrchen des Pendelblinkers fest, sauber, ohne Risse?", f:[12,12,12], abnahme:true},
+          {nr:43, text:"Stimmen Stromwerte bei Betriebsspannung/Vollladezustand der Batterie?", f:[12,12,12], abnahme:true},
+          {nr:44, text:"Schraubverbindungen an Kabelendverschlüssen fest, sauber, korrosionsfrei?", f:[12,12,12], abnahme:true},
+          {nr:45, text:"Verbindungen auf Lötklemmleisten der Fernüberwachung fest?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "3. Funktionsprüfungen", items: [
+          {nr:46, text:"Grundstellungstaste/WÜS-AUS-Taste: entsichert Wegübergang und schaltet Zählwerk weiter?", f:[12,12,12], abnahme:true},
+          {nr:47, text:"Wirken weitere Bedienmöglichkeiten (Einschalten Sichern, Notschließen, Fehlermeldung rückstellen, Weckerabschaltung)?", f:[12,12,12], abnahme:true},
+          {nr:48, text:"Werden Meldungen auf Fernüberwachung richtig angezeigt (Schranke gesichert/ungesichert, Ordnungsstellung, Fehler, Störung, Signalfreigabe)?", f:[12,12,12], abnahme:true},
+          {nr:49, text:"Sind Abhängigkeitsschaltungen bzw. Handschalteinrichtungen wirksam?", f:[12,12,12], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315A28",
+      titel: "Voll- und Anrufschranken Bauart WSSB",
+      bauteil: "Schranken – Voll-/Anrufschranken (WSSB)",
+      stand: "B57",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Pflanzenwuchs beseitigen.", f:[6,6,6]},
+          {nr:2, text:"Antrieb außen und innen reinigen.", f:[12,12,12]},
+          {nr:3, text:"Antrieb nach Schmierplan schmieren und ölen.", f:[6,6,6]},
+          {nr:4, text:"Öl in der Anlaufkupplung nachfüllen (Schmierplan).", f:[12,12,12]},
+          {nr:5, text:"Lagerstellen der Schalteinrichtung und des Zahnsegments ölen (Schmierplan).", f:[6,6,6]},
+          {nr:6, text:"Öl in der Ausgleichsvorrichtung nachfüllen (Schmierplan).", f:[3,3,3]}
+        ]},
+        { name: "2.1–2.2 Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:7, text:"Abstände zu Straße/Gleis nach Lageplan eingehalten?", abnahme:true},
+          {nr:8, text:"Eckankerschrauben vergossen?", abnahme:true},
+          {nr:9, text:"Ist der Betonfuß mit Sand verfüllt?", abnahme:true},
+          {nr:10, text:"Oberkante Betonfuß in Höhe Straßen-/Geh-/Radwegkante?", abnahme:true},
+          {nr:11, text:"Kabelaustrittsöffnung soweit mit Vergussmasse vergossen?", abnahme:true},
+          {nr:12, text:"Mittelachse der Schrankenbäume in geschlossener Lage korrekt?", abnahme:true},
+          {nr:13, text:"Können sich die Schrankenbäume ungehindert bewegen?", f:[12,12,12], abnahme:true},
+          {nr:14, text:"Liegt der Schrankenbaum in Sperrstellung waagerecht? (Getriebe beim Bewegen immer mit Kurbel mitbewegen)", f:[12,12,12], abnahme:true},
+          {nr:15, text:"Sind Pendelstützen bzw. Aufschlagpfosten im ordnungsgemäßen Zustand?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.3–2.4 Ausgleichseinrichtung / Lamellen-Anlaufkupplung", items: [
+          {nr:16, text:"Ist die Stromaufnahme des Motors in beiden Richtungen gleich (ca. 2–2,4 A)?", f:[12,12,12], abnahme:true},
+          {nr:17, text:"Liegt der Motorstrom beim Dauergleiten der Kupplung im Sollbereich?", f:[12,12,12], abnahme:true},
+          {nr:18, text:"Schließen die Verschlussdeckel für das Getriebe einwandfrei?", f:[12,12,12], abnahme:true},
+          {nr:19, text:"Sind die Schlösser gangbar?", f:[12,12,12], abnahme:true},
+          {nr:20, text:"Ist die Entlüftung gewährleistet?", f:[6,6,6], abnahme:true},
+          {nr:21, text:"Sind die Schaltkontakte im guten Zustand?", f:[12,12,12], abnahme:true},
+          {nr:22, text:"Ist die Verriegelung des Schrankenbaumes in senkrechter/waagerechter Stellung wirksam?", f:[12,12,12], abnahme:true},
+          {nr:23, text:"Ist das Baumwellenlager nicht ausgeschlagen?", f:[6,6,6], abnahme:true}
+        ]},
+        { name: "2.6–2.7 Motor / Schränke und Schaltgestelle", items: [
+          {nr:24, text:"Ist der Kollektor in Ordnung?", f:[6,6,6], abnahme:true},
+          {nr:25, text:"Sind Schränke und Schaltgestelle sauber und staubfrei?", f:[12,12,12], abnahme:true},
+          {nr:26, text:"Schließen die Türen dicht?", f:[12,12,12], abnahme:true},
+          {nr:27, text:"Gewährleisten Verriegelung/Schlösser einwandfreien Verschluss?", f:[12,12,12], abnahme:true},
+          {nr:28, text:"Ist die Erdverbindung Gestell–Schrank–Gleis vorhanden?", f:[12,12,12], abnahme:true},
+          {nr:29, text:"Funktioniert die Schrankenbeleuchtung?", f:[12,12,12], abnahme:true},
+          {nr:30, text:"Stromkreise mit genehmigten Sicherungen abgesichert?", abnahme:true}
+        ]},
+        { name: "2.8 Relaisanlagen", items: [
+          {nr:31, text:"Ist die Anlage erdfrei? (siehe Prüfanweisung Erdschlussfreiheit)", f:[6,6,6], abnahme:true},
+          {nr:32, text:"Keine sichtbaren Mängel an Relais bei Sichtprüfung?", f:[12,12,12], abnahme:true},
+          {nr:33, text:"Stimmen Verzögerungszeiten der Relais mit Sollwerten überein?", f:[12,12,12], abnahme:true},
+          {nr:34, text:"Stimmen einstellbare Strom-/Spannungswerte bei Nennspannung?", f:[12,12,12], abnahme:true},
+          {nr:35, text:"Sitzen Quecksilberröhrchen des Pendelblinkers fest, sauber, ohne Risse?", f:[12,12,12], abnahme:true},
+          {nr:36, text:"Stimmen einstellbare Stromwerte bei Betriebsspannung/Vollladezustand der Batterie?", f:[12,12,12], abnahme:true},
+          {nr:37, text:"Schraubverbindungen an Kabelendverschlüssen fest, sauber, korrosionsfrei?", f:[12,12,12], abnahme:true},
+          {nr:38, text:"Verbindungen auf Lötklemmleisten der Fernüberwachung fest?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "3. Funktionsprüfungen", items: [
+          {nr:39, text:"Sind die Funktionen in Ordnung (Schranke schließen/öffnen, Halten, Notschließen/-öffnen, Anruf)?", f:[12,12,12], abnahme:true},
+          {nr:40, text:"Reagiert die Anlage bei simulierten Fehlern/Störungen korrekt und wird dies richtig angezeigt?", f:[12,12,12], abnahme:true},
+          {nr:41, text:"Ist bei Anrufschranken der Sprechverkehr zwischen beiden Sprechstellen möglich?", f:[12,12,12], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V30",
+      titel: "EBÜT 80 – Zentralrahmen",
+      bauteil: "EBÜT 80 – Zentralrahmen",
+      stand: "B48",
+      abschnitte: [
+        { name: "1. Allgemeines", items: [
+          {nr:1, text:"Ist die Verdrahtung ordnungsgemäß ausgeführt?", abnahme:true},
+          {nr:"1a", text:"Ist die EBÜT80-Anlage erdfrei? (siehe Ril 892.9229.40/50)", f:[6,6,6], abnahme:true}
+        ]},
+        { name: "2. Zeitprogramm", items: [
+          {nr:2, text:"Sind Codierstecker/-schalter nach geprüftem Programmplan richtig gesteckt/eingestellt?", abnahme:true},
+          {nr:3, text:"Programmierfelder abgedeckt, Abdeckplatte mit Streckennummer/km/Kennwort versehen?", abnahme:true},
+          {nr:4, text:"Sind die Programmierbrücken für die Nachlaufzeit richtig eingelegt?", abnahme:true},
+          {nr:5, text:"Stimmt die Zeittaktprogrammierung (Codierstecker)?", abnahme:true}
+        ]},
+        { name: "3. Funktionsprüfung", items: [
+          {nr:6, text:"Leuchten die beiden Dioden der Taktgeberstromversorgung?", f:[12,12,12], abnahme:true},
+          {nr:7, text:"Leuchtet der Melder KoG auf der Zü-Gruppe?", f:[12,12,12], abnahme:true},
+          {nr:8, text:"Blinken die Melder \"Takt\" synchron?", f:[12,12,12], abnahme:true},
+          {nr:9, text:"Leuchten die Melder ZN1/11?", f:[12,12,12], abnahme:true},
+          {nr:10, text:"Leuchten die Melder ZA1/11?", f:[12,12,12], abnahme:true},
+          {nr:11, text:"Leuchten die Melder \"Ein\" bei Einschaltung?", f:[12,12,12], abnahme:true},
+          {nr:12, text:"Wird die Zeit digital in Sekundenschritten angezeigt?", f:[12,12,12], abnahme:true},
+          {nr:13, text:"Leuchten die Dioden zur Zeit des Programmplans auf?", abnahme:true},
+          {nr:14, text:"BÜ gesichert: Blinken die Melder \"Takt\" synchron?", f:[12,12,12], abnahme:true},
+          {nr:15, text:"Leuchten die Dioden RS1/11, ES1/11 und ZE1/11?", f:[12,12,12], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V31",
+      titel: "EBÜT 80 – Gleisrahmen",
+      bauteil: "EBÜT 80 – Gleisrahmen",
+      stand: "B35",
+      abschnitte: [
+        { name: "1. Allgemeines", items: [
+          {nr:1, text:"Ist die Verdrahtung ordnungsgemäß ausgeführt?", abnahme:true},
+          {nr:2, text:"Sind Codierschalter entsprechend den Gleisrechnern eingestellt?", abnahme:true},
+          {nr:3, text:"Sind die Deckel der Codierschalter geschlossen?", abnahme:true},
+          {nr:4, text:"Stimmt Ausleuchtung Gleiskontroll-BG mit Plan \"Eingangsbelegung\" überein?", f:[12,12,12], abnahme:true},
+          {nr:5, text:"Leuchten die Dioden der Rechnerstromversorgung (EGS-BG)?", f:[12,12,12], abnahme:true},
+          {nr:6, text:"Leuchten die Dioden D0–D7 beim Betätigen der Servicetaste?", f:[12,12,12], abnahme:true},
+          {nr:7, text:"Sind Uhrzeit (MEZ) und Datum richtig eingegeben?", f:[12,12,12], abnahme:true},
+          {nr:8, text:"Ist der Speicher gelöscht?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2. Funktionsprüfung", items: [
+          {nr:9, text:"Leuchten an den EGL die Dioden EIN (grün)?", f:[12,12,12], abnahme:true},
+          {nr:10, text:"Leuchten an den EGL die Dioden AUS (grün)?", f:[12,12,12], abnahme:true},
+          {nr:11, text:"Leuchten an den EGL die Dioden WA (grün)?", f:[12,12,12], abnahme:true},
+          {nr:12, text:"Leuchten an den EGL die Dioden WB (grün)?", f:[12,12,12], abnahme:true},
+          {nr:13, text:"Blinken an den EGL die Dioden D4–D6 gelb?", f:[12,12,12], abnahme:true},
+          {nr:14, text:"Blinkt an den EGL die Diode D7 gelb bei \"Isolierter Schiene\"?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "2.2 Beobachten während Befahren punktförmiger Gleisschaltmittel", items: [
+          {nr:15, text:"Fahrtrichtung K1/11–Bü–K2/12 (Gleis a): D0/D2/D3-Anzeige und FF-Ablauf korrekt?", f:[24,24,24], abnahme:true},
+          {nr:16, text:"Fahrtrichtung K2/12–Bü–K1/11 (Gleis a): D1/D3/D2-Anzeige und FF-Ablauf korrekt?", f:[24,24,24], abnahme:true},
+          {nr:17, text:"Fahrtrichtung K1/11–Bü–K2/12 (Gleis b): D0/D2/D3-Anzeige und FF-Ablauf korrekt?", f:[24,24,24], abnahme:true},
+          {nr:18, text:"Fahrtrichtung K2/12–Bü–K1/11 (Gleis b): D1/D3/D2-Anzeige und FF-Ablauf korrekt?", f:[24,24,24], abnahme:true},
+          {nr:19, text:"Fahrtrichtung K1/11–Bü–Hp: D0/D2-Anzeige und FF-Ablauf korrekt?", f:[24,24,24], abnahme:true},
+          {nr:20, text:"Fahrtrichtung Hp–Bü–K1/11: D1/D3/D2-Anzeige und FF-Ablauf korrekt?", f:[24,24,24], abnahme:true},
+          {nr:21, text:"Fahrtrichtung K2/12–Bü–Hp: D1/D3-Anzeige und FF-Ablauf korrekt?", f:[24,24,24], abnahme:true},
+          {nr:22, text:"Fahrtrichtung Hp–Bü–K2/12: D0/D2/D3-Anzeige und FF-Ablauf korrekt?", f:[24,24,24], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V32",
+      titel: "EBÜT 80 – Schrankenrahmen",
+      bauteil: "EBÜT 80 – Schrankenrahmen",
+      stand: "B35",
+      abschnitte: [
+        { name: "1. Allgemeines", items: [
+          {nr:1, text:"Ist die Verdrahtung ordnungsgemäß ausgeführt?", abnahme:true}
+        ]},
+        { name: "2. Funktionsprüfung", items: [
+          {nr:2, text:"UM11-Relais – korrekte Funktion?", f:[24,24,24], abnahme:true},
+          {nr:3, text:"BF-Relais – korrekte Funktion?", f:[24,24,24], abnahme:true},
+          {nr:4, text:"Haltemagnet – korrekte Funktion?", f:[24,24,24], abnahme:true},
+          {nr:5, text:"Ersatzschließen – korrekte Funktion?", f:[12,12,12], abnahme:true},
+          {nr:6, text:"Motorschutz – korrekte Funktion?", f:[24,24,24], abnahme:true},
+          {nr:7, text:"Schließen die Ausfahrschranken über Ersatzschließen (nur bei LzHH)?", f:[12,12,12], abnahme:true},
+          {nr:8, text:"Abhängigkeiten zu Straßensignalen korrekt?", abnahme:true},
+          {nr:9, text:"Jeden Antrieb einzeln mit MEA stromlos schalten – bleiben Straßensignale eingeschaltet, wenn ein Antrieb nicht öffnet?", f:[12,12,12], abnahme:true},
+          {nr:10, text:"Wird Rotlicht ohne vorheriges Gelblicht eingeschaltet, wenn Schranken mit Stellschlüssel geschlossen werden?", f:[12,12,12], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V33",
+      titel: "BÜSTRA-Anlagen mit BÜSTRA-Adapter",
+      bauteil: "BÜSTRA – Straßenverkehrsanlagen-Kopplung",
+      stand: "B35",
+      abschnitte: [
+        { name: "1. Allgemeines", items: [
+          {nr:1, text:"Ist die Verdrahtung ordnungsgemäß ausgeführt?", abnahme:true}
+        ]},
+        { name: "2. Funktionsprüfung", items: [
+          {nr:2, text:"Prüfung der Straßenverkehrsanlage (SVA).", abnahme:true},
+          {nr:3, text:"Bahnanforderung Vollbeeinflussungsprogramm korrekt?", f:[24,24,24], abnahme:true},
+          {nr:4, text:"Bleibt SVA im Bahnprogramm bei Anforderung durch Induktionsschleifen der Straße?", f:[24,24,24], abnahme:true},
+          {nr:5, text:"Bleibt SVA im Bahnprogramm bei Fußgängeranforderung?", f:[24,24,24], abnahme:true},
+          {nr:6, text:"Bleibt SVA bei BP-Anforderung im Bahnprogramm bei programmgemäßem Abschalten?", f:[24,24,24], abnahme:true},
+          {nr:7, text:"Prüfung der Signalgebersperren.", f:[24,24,24], abnahme:true},
+          {nr:8, text:"Werden neben grünem ESA-Signalgeber gelb und rot unterdrückt?", f:[24,24,24], abnahme:true},
+          {nr:9, text:"Schaltet die Anlage bei \"Schranke zu\" in den Zustand Teilbeeinflussung?", f:[24,24,24], abnahme:true},
+          {nr:10, text:"Wird die Signalgebersperre SP3 zurückgenommen?", f:[24,24,24], abnahme:true},
+          {nr:11, text:"Wird die Sperrüberwachung gespeichert (SPÜ3)?", f:[24,24,24], abnahme:true},
+          {nr:12, text:"Wird der Einschaltzustand nach dem Einschaltprogramm gemeldet?", f:[24,24,24], abnahme:true},
+          {nr:13, text:"Wird der Netzausfall der SVA an die ESA gemeldet?", f:[24,24,24], abnahme:true},
+          {nr:14, text:"Wird Signalsperrung bei SVA in Grundstellung (SPÜ1n) gemeldet?", f:[24,24,24], abnahme:true},
+          {nr:15, text:"Wird Signalsperrung bei Vollbeeinflussung (SPÜ2n, SPÜ3 ein) gemeldet?", f:[24,24,24], abnahme:true},
+          {nr:16, text:"Wird Signalsperrung bei Teilbeeinflussung (SPÜ2n, SPÜ3 aus) gemeldet?", f:[24,24,24], abnahme:true},
+          {nr:17, text:"Startet Einschaltprogramm der SVA erst nach Rücknahme der BP-Anforderung?", f:[24,24,24], abnahme:true},
+          {nr:18, text:"Bricht die SVA ihr Einschaltprogramm bei wirksamer BP-Anforderung ab?", f:[24,24,24], abnahme:true},
+          {nr:19, text:"Startet die SVA ihr Einschaltprogramm erst nach Rücknahme der BP-Anforderung neu?", f:[24,24,24], abnahme:true},
+          {nr:20, text:"Stromversorgung BAS korrekt?", f:[24,24,24], abnahme:true},
+          {nr:21, text:"Wird bei SVA eingeschaltet und BP-Anforderung nach tK1-Zeit die Signalfreigabe verhindert?", f:[24,24,24], abnahme:true},
+          {nr:22, text:"SVA außer Betrieb: werden vorgeschaltete Lichtzeichen über \"gelb\" eingeschaltet?", f:[24,24,24], abnahme:true},
+          {nr:23, text:"Ist die Lichtüberwachung in Ordnung?", f:[24,24,24], abnahme:true},
+          {nr:24, text:"SVA eingeschaltet – korrekter Zustand?", f:[24,24,24], abnahme:true},
+          {nr:25, text:"Ist bei BP-Anforderung die Umlaufkontrolle der SVA unwirksam?", f:[24,24,24], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V34",
+      titel: "EBÜT 80 – Bedienungseinrichtung, Überwachungsart \"Hp\", Anlagentyp LzHH",
+      bauteil: "EBÜT 80 – Bedieneinrichtung (Hp/LzHH)",
+      stand: "B35",
+      abschnitte: [
+        { name: "1. Allgemeines", items: [
+          {nr:1, text:"Sind BüHFT, HAT und SNT mit Vergreifschutzkappen abgedeckt?", abnahme:true}
+        ]},
+        { name: "2. Funktionsprüfung", items: [
+          {nr:2, text:"Alle Tasten einzeln gedrückt halten – wird nach 6s der Störsummer angeschaltet?", f:[12,12,12], abnahme:true},
+          {nr:3, text:"Kann die Anlage mit \"ET\"/\"GlT\" je Gleis eingeschaltet werden?", abnahme:true},
+          {nr:4, text:"Leuchtet je Gleis \"BüFM\" nach Bedienen \"BüFT\"/\"BüT\"?", abnahme:true},
+          {nr:5, text:"Kann die Anlage mit \"DET\"/\"BüT\" eingeschaltet werden?", abnahme:true},
+          {nr:6, text:"Leuchtet \"DEM\" mit Dauerlicht wie vorgesehen?", abnahme:true},
+          {nr:7, text:"\"ET\"/\"BüT\" bedienen – leuchten \"BüFM\"/\"DEM\"?", abnahme:true},
+          {nr:8, text:"Anlage mit Befahren der Ausschalteinrichtung ausschalten – korrekt?", abnahme:true},
+          {nr:9, text:"Erneut \"ET\"/\"BüT\" bedienen – korrekt?", abnahme:true},
+          {nr:10, text:"Anlage mit \"DELT\"/\"BüT\" ausschalten – korrekt?", abnahme:true},
+          {nr:11, text:"Fahrstraße einstellen – korrekt?", abnahme:true},
+          {nr:12, text:"Arbeitet Zählwerk \"BüHFZ\" je Gleis?", f:[12,12,12], abnahme:true},
+          {nr:13, text:"Erlischt \"BüHFM\" mit Auflösen der Fahrstraße je Gleis?", abnahme:true},
+          {nr:14, text:"Kann die Anlage mit \"HAT\"/\"GlT\" je Gleis ausgeschaltet werden?", abnahme:true},
+          {nr:15, text:"Arbeitet Zählwerk \"HAZ\" je Gleis?", f:[12,12,12], abnahme:true},
+          {nr:16, text:"Leuchtet \"ASpM\" nach Bedienen \"ASpT\"/\"GlT\" je Gleis?", abnahme:true},
+          {nr:17, text:"Ist eine automatische bzw. zugbewirkte Einschaltung je Gleis jetzt verhindert?", abnahme:true},
+          {nr:18, text:"Kann \"ASpM\" mit \"LT\"/\"GlT\" je Gleis gelöscht werden?", abnahme:true},
+          {nr:19, text:"Ist Vor-/Nachlaufzeit in der Verbindungsgruppe wie im Plan programmiert?", abnahme:true},
+          {nr:20, text:"Ist die Schrankenbedienung mit \"Auf\"/\"Zu\"/\"Stop\" korrekt?", abnahme:true},
+          {nr:21, text:"Blinkt \"VoM\" und ertönt der Wecker nach Bedienen \"ET\"/\"BüT\"?", f:[12,12,12], abnahme:true},
+          {nr:22, text:"Leuchtet \"VoM\" mit Dauerlicht nach Schließen?", abnahme:true},
+          {nr:23, text:"Erlischt \"VoM\" und leuchtet \"BüFM\" nach Bedienen \"BüFT\"/\"BüT\", Wecker verstummt?", abnahme:true},
+          {nr:24, text:"Ist die \"Stop\"-Taste für Zufahrbäume wirkungslos?", abnahme:true},
+          {nr:25, text:"Ist verhindert, dass Zufahrtschranken danach fehlerhaft reagieren?", abnahme:true},
+          {nr:26, text:"Können Ausfahrschranken mit \"Stop\"/\"BüT\" gestoppt werden?", f:[12,12,12], abnahme:true},
+          {nr:27, text:"Können Ausfahrschranken nach Stopp mit \"Auf\"/\"Zu\" + \"BüT\" geöffnet/geschlossen werden?", f:[12,12,12], abnahme:true},
+          {nr:28, text:"Ist verhindert, dass sich geschlossene Schranken unzulässig öffnen?", abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V35",
+      titel: "EBÜT 80 – Bedienungseinrichtung, Überwachungsart \"Hp\", Anlagentyp LzV",
+      bauteil: "EBÜT 80 – Bedieneinrichtung (Hp/LzV)",
+      stand: "B35",
+      abschnitte: [
+        { name: "1. Allgemeines", items: [
+          {nr:1, text:"Sind BüHFT, HAT und SNT mit Vergreifschutzkappen abgedeckt?", abnahme:true}
+        ]},
+        { name: "2. Funktionsprüfung", items: [
+          {nr:2, text:"Alle Tasten einzeln gedrückt halten – Störsummer nach 6s?", f:[12,12,12], abnahme:true},
+          {nr:3, text:"Kann Anlage mit \"ET\"/\"GlT\" je Gleis eingeschaltet werden?", abnahme:true},
+          {nr:4, text:"Leuchtet je Gleis \"BüFM\" nach \"BüFT\"/\"BüT\"?", abnahme:true},
+          {nr:5, text:"Kann Anlage mit \"DET\"/\"BüT\" eingeschaltet werden?", abnahme:true},
+          {nr:6, text:"Leuchtet \"DEM\" mit Dauerlicht wie vorgesehen?", abnahme:true},
+          {nr:7, text:"\"ET\"/\"BüT\" bedienen – leuchten \"BüFM\"/\"DEM\"?", abnahme:true},
+          {nr:8, text:"Anlage mit Befahren der Ausschalteinrichtung ausschalten – korrekt?", abnahme:true},
+          {nr:9, text:"Erneut \"ET\"/\"BüT\" bedienen – korrekt?", abnahme:true},
+          {nr:10, text:"Anlage mit \"DELT\"/\"BüT\" ausschalten – korrekt?", abnahme:true},
+          {nr:11, text:"Fahrstraße einstellen – korrekt?", abnahme:true},
+          {nr:12, text:"Arbeitet Zählwerk \"BüHFZ\" je Gleis?", f:[12,12,12], abnahme:true},
+          {nr:13, text:"Erlischt \"BüHFM\" mit Auflösen der Fahrstraße je Gleis?", abnahme:true},
+          {nr:14, text:"Kann Anlage mit \"HAT\"/\"GlT\" je Gleis ausgeschaltet werden?", abnahme:true},
+          {nr:15, text:"Arbeitet Zählwerk \"HAZ\" je Gleis?", f:[12,12,12], abnahme:true},
+          {nr:16, text:"Leuchtet \"ASpM\" nach Bedienen \"ASpT\"/\"GlT\" je Gleis?", abnahme:true},
+          {nr:17, text:"Ist automatische/zugbewirkte Einschaltung je Gleis jetzt verhindert?", abnahme:true},
+          {nr:18, text:"Kann \"ASpM\" mit \"LT\"/\"GlT\" je Gleis gelöscht werden?", abnahme:true},
+          {nr:19, text:"Ist Vor-/Nachlaufzeit in der Verbindungsgruppe wie im Plan programmiert?", abnahme:true},
+          {nr:20, text:"Ist Schrankenbedienung \"Auf\"/\"Zu\"/\"Stop\" bei ausgeschalteter Anlage wirkungslos?", abnahme:true},
+          {nr:21, text:"Blinkt \"VoM\" und ertönt der Wecker nach \"ET\"/\"BüT\"?", f:[12,12,12], abnahme:true},
+          {nr:22, text:"Leuchtet \"VoM\" mit Dauerlicht nach Schließen?", abnahme:true},
+          {nr:23, text:"Erlischt \"VoM\" und leuchtet \"BüFM\", Wecker verstummt?", abnahme:true},
+          {nr:24, text:"Können Schranken mit \"Stop\"/\"BüT\" gestoppt werden?", f:[12,12,12], abnahme:true},
+          {nr:25, text:"Können Schranken nach Stopp mit \"Auf\"/\"Zu\"+\"BüT\" geöffnet/geschlossen werden?", f:[12,12,12], abnahme:true},
+          {nr:26, text:"Ist verhindert, dass geschlossene Schranken mit \"Auf\"/\"BüT\" geöffnet werden?", abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V36",
+      titel: "EBÜT 80 – Bedienungseinrichtung, Überwachungsart \"Hp\", Anlagentyp Lz/LzH",
+      bauteil: "EBÜT 80 – Bedieneinrichtung (Hp/Lz, LzH)",
+      stand: "B35",
+      abschnitte: [
+        { name: "1. Allgemeines", items: [
+          {nr:1, text:"Sind BüHFT und HAT mit Vergreifschutzkappen abgedeckt?", abnahme:true},
+          {nr:2, text:"Ist Vor-/Nachlaufzeit in Verbindungsgruppe wie im Plan programmiert und richtig eingestellt?", abnahme:true},
+          {nr:3, text:"Ist bei Hp/Fü-Anlage Vor-/Nachlaufzeit auf 0 Sek. eingestellt?", abnahme:true}
+        ]},
+        { name: "2. Funktionsprüfung", items: [
+          {nr:4, text:"Alle Tasten einzeln gedrückt halten – Störsummer nach 6s?", f:[12,12,12], abnahme:true},
+          {nr:5, text:"Kann Anlage mit \"ET\"/\"GlT\" je Gleis eingeschaltet werden?", abnahme:true},
+          {nr:6, text:"Leuchtet bei Lz-/LzH-Anlagen \"BüFM\" je Gleis selbsttätig nach Einschaltung?", abnahme:true},
+          {nr:7, text:"Kann Anlage mit \"DET\"/\"BüT\" eingeschaltet werden?", abnahme:true},
+          {nr:8, text:"Leuchtet \"DEM\" mit Dauerlicht bei Lz ein bzw. Schranke geschlossen?", abnahme:true},
+          {nr:9, text:"\"ET\"/\"BüT\" bedienen – leuchten \"BüFM\"/\"DEM\"?", abnahme:true},
+          {nr:10, text:"Anlage mit Befahren der Ausschalteinrichtung ausschalten – korrekt?", abnahme:true},
+          {nr:11, text:"Erneut \"ET\"/\"BüT\" bedienen – korrekt?", abnahme:true},
+          {nr:12, text:"Anlage mit \"DELT\"/\"BüT\" ausschalten – korrekt?", abnahme:true},
+          {nr:13, text:"Fahrstraße einstellen – korrekt?", abnahme:true},
+          {nr:14, text:"Arbeitet Zählwerk \"BüHFZ\" je Gleis?", f:[12,12,12], abnahme:true},
+          {nr:15, text:"Erlischt \"BüHFM\" mit Auflösen der Fahrstraße je Gleis?", abnahme:true},
+          {nr:16, text:"Kann Anlage mit \"HAT\"/\"GlT\" je Gleis ausgeschaltet werden?", abnahme:true},
+          {nr:17, text:"Arbeitet Zählwerk \"HAZ\" je Gleis?", f:[12,12,12], abnahme:true},
+          {nr:18, text:"Leuchtet \"ASpM\" nach Bedienen \"ASpT\"/\"GlT\"?", abnahme:true},
+          {nr:19, text:"Ist automatische/zugbewirkte Einschaltung je Gleis jetzt verhindert?", abnahme:true},
+          {nr:20, text:"Kann \"ASpM\" mit \"LT\"/\"GlT\" je Gleis gelöscht werden?", abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V37",
+      titel: "EBÜT 80 – Bedienungseinrichtung, Überwachungsart \"Bed\"",
+      bauteil: "EBÜT 80 – Bedieneinrichtung (Bed)",
+      stand: "B35",
+      abschnitte: [
+        { name: "1. Allgemeines / In Bedienungsstelle", items: [
+          {nr:1, text:"Ist die Verdrahtung ordnungsgemäß durchgeführt?", abnahme:true},
+          {nr:2, text:"Ist die Verdrahtung in der Bedienungsstelle ordnungsgemäß durchgeführt?", abnahme:true},
+          {nr:4, text:"Leuchten beide Melder \"offen\"?", abnahme:true},
+          {nr:5, text:"Ist der \"Fehler\"-Melder dunkel?", abnahme:true},
+          {nr:6, text:"Ist der \"geschlossen\"-Melder dunkel?", abnahme:true},
+          {nr:7, text:"Sind alle Tasten außer Summerunterbrecher gegen Vergreifen geschützt?", abnahme:true},
+          {nr:8, text:"Ist die \"Aus\"-Taste mit Vergreifschutzkappe gesichert?", abnahme:true},
+          {nr:9, text:"Ist das BÜ-Bezeichnungsschild vorhanden und beschriftet?", abnahme:true}
+        ]},
+        { name: "2. Funktionsprüfung", items: [
+          {nr:10, text:"Leuchtet jeweils der rote Tastenüberwacher (Tü)?", f:[12,12,12], abnahme:true},
+          {nr:11, text:"Wird das Ansprechen der Tastenüberwachung akustisch angezeigt (Summer)?", f:[12,12,12], abnahme:true},
+          {nr:12, text:"Kann der Summer mit der Summerunterbrechertaste (SUT) ausgeschaltet werden?", f:[12,12,12], abnahme:true},
+          {nr:13, text:"Erlischt bei Netzprüftaste (NPT) die Netzüberwachung (Nü) sofort, Summer nach Loslassen?", f:[12,12,12], abnahme:true},
+          {nr:14, text:"Blinken bei Einschaltung mit \"BüT\"/\"EIN\" beide roten \"Offen\"-Melder?", abnahme:true},
+          {nr:15, text:"Wirkt Stopbedienung (\"BüT\"+\"Stop\") bei LzV auf beide Bäume, bei LzHH nur Ausfahrbäume?", f:[12,12,12], abnahme:true},
+          {nr:16, text:"Können gestoppte Schranken mit \"BüT\"+\"Auf\"/\"Zu\" wieder geöffnet/geschlossen werden?", f:[12,12,12], abnahme:true},
+          {nr:17, text:"Kann Anlage mit \"BüT\"+\"Aus\" wieder geöffnet werden (Melderwechsel korrekt)?", abnahme:true},
+          {nr:18, text:"Kann während Öffnungsvorgang mit \"BüT\"+\"EIN\" erneuter Schließvorgang eingeleitet werden?", f:[12,12,12], abnahme:true},
+          {nr:19, text:"Blinkt der Fehlermelder am Bedienpult bei Abdrücken UM11-Relais?", f:[12,12,12], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V38",
+      titel: "EBÜTvB-Schalteinrichtung",
+      bauteil: "EBÜTvB – Schalteinrichtung",
+      stand: "B42",
+      abschnitte: [
+        { name: "1. Allgemeines", items: [
+          {nr:3, text:"Ist der Deckel des Codierschalters geschlossen?", abnahme:true},
+          {nr:"3a", text:"Stimmt die Ausleuchtung der Gleiskontroll-BG mit dem Plan \"Eingangsbelegung\" überein?", abnahme:true},
+          {nr:"3b", text:"Ist der Speicher gelöscht?", abnahme:true}
+        ]},
+        { name: "3. Funktionsprüfung der BF-Stromkreise", items: [
+          {nr:1, text:"Fällt jeweils das BF-Relais ab bei \"Signalfreigabe bei rot\" und Unterbrechung des RHÜ-Relais-Kontaktes für Lz1/Lz2 (analog für alle Lz-Paare)?", abnahme:true},
+          {nr:2, text:"Fällt jeweils das BF-Relais ab bei \"Signalfreigabe Schranke\" (analoge Relaisprüfung)?", abnahme:true}
+        ]},
+        { name: "4. Funktionsprüfungen im Pr-Setzkreis", items: [
+          {nr:4, text:"Funktionsprüfungen im Pr-Setzkreis nach Schaltplan durchgeführt?", abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V40",
+      titel: "BÜ-Fahrzeugsensoren Pintsch (FSP)",
+      bauteil: "Fahrzeugsensor – Pintsch (FSP)",
+      stand: "B42",
+      abschnitte: [
+        { name: "1. Wartung", items: [
+          {nr:1, text:"Reinigen der Anschlussgehäuse.", f:[12,12,12]}
+        ]},
+        { name: "2. Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:2, text:"Ist der FSP gemäß Lageplan eingebaut?", abnahme:true},
+          {nr:3, text:"Sind die Induktionsschleifen FS3/FS13 mind. 6,20 m lang (10 Schwellenfächer)?", abnahme:true},
+          {nr:5, text:"Sind die Schleifenhälften von FS3/FS13 symmetrisch?", abnahme:true},
+          {nr:7, text:"Zuführungskabel zu FS3/FS13 in Schutzschläuchen verlegt und mit Kabelverbindern zusammengefasst?", abnahme:true},
+          {nr:9, text:"Eckhalter und Schienenfußklammern der Schleifen ordnungsgemäß?", abnahme:true},
+          {nr:11, text:"Schwellenrohre der Schleifen FS3/FS13 in Schwellenmitte befestigt?", abnahme:true},
+          {nr:13, text:"Keine Erdungsanschlüsse im Bereich der Schleifen FS3/FS13?", f:[12,12,12], abnahme:true},
+          {nr:15, text:"Adernbelegung im Anschlussverteiler (braun/blau/grüngelb auf Klemmen 1–6) korrekt?", abnahme:true},
+          {nr:21, text:"Aderbelegung Kabel zum Schalthaus (Klemmen 1/6) und Brücken 2–4/3–5 korrekt, übrige Adern unbeschaltet?", abnahme:true},
+          {nr:25, text:"Abstand zwischen HET und Induktionsschleife mind. 5 m eingehalten?", abnahme:true},
+          {nr:27, text:"Adern der Zuführungskabel FS3/FS13 auf richtigen AS-Gruppen-Klemmen?", abnahme:true},
+          {nr:29, text:"Steckbrücken in ASU-Baugruppe entsprechend Vorgabe?", abnahme:true},
+          {nr:30, text:"Leuchten LED \"UB\" (grün) auf SD3/SD13 bei eingesetzten Baugruppen SD/BM?", abnahme:true}
+        ]},
+        { name: "2. Funktionsprüfung (LED-Diagnose)", items: [
+          {nr:31, text:"Blinkt nach RESET-Taste auf SD3 die LED \"Aktiv\" 11× und wird dann dunkel (analog SD13)?", f:[12,12,12], abnahme:true},
+          {nr:33, text:"Leuchten auf BM die grünen LEDs \"RD3\"/\"RD13\"?", f:[12,12,12], abnahme:true},
+          {nr:34, text:"Leuchtet bei Lo-Anlagen nach Einschaltung die LED Gl1 grün?", f:[12,12,12], abnahme:true},
+          {nr:35, text:"Bei Schleifenbelegung (Drahtschleife 5 m Umfang): leuchtet rote LED \"Aktiv\" auf SD3/BM \"RD3\" (analog FS13)?", f:[12,12,12], abnahme:true},
+          {nr:37, text:"Blinkt rote LED \"Aktiv\" schnell (ca. 3 Hz) bei Kurzschluss der Auswertebaugruppen-Klemmen (analog SD13)?", f:[12,12,12], abnahme:true},
+          {nr:39, text:"Werden nach Beseitigung von Kurzschlüssen und RESET alle roten LEDs dunkel, alle grünen an?", f:[12,12,12], abnahme:true},
+          {nr:40, text:"Blinkt rote LED schnell bei Leitungsunterbrechung/Wiederauflegen der Ader (analog SD13)?", abnahme:true},
+          {nr:43, text:"Wird bei Lo-Anlagen das Aufleuchten des Überwachungssignals bei roter LED verhindert?", f:[12,12,12], abnahme:true},
+          {nr:44, text:"Schaltet eine Lo-Anlage erst aus, wenn beide Schleifen nacheinander befahren/freigefahren wurden?", f:[12,12,12], abnahme:true},
+          {nr:45, text:"Schaltet die Fü60-Anlage nicht aus, solange eine rote LED leuchtet?", f:[12,12,12], abnahme:true},
+          {nr:46, text:"Schaltet die Fü60-Anlage aus, wenn beide Schleifen nacheinander befahren/freigefahren werden?", f:[12,12,12], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V41",
+      titel: "BÜ-Fahrzeugsensoren Scheidt & Bachmann (FSSB)",
+      bauteil: "Fahrzeugsensor – Scheidt & Bachmann (FSSB)",
+      stand: "B48",
+      abschnitte: [
+        { name: "Abnahme-/Umbauprüfung, Inspektion", items: [
+          {nr:1, text:"Ist der FSSB gemäß Lageplan eingebaut?", abnahme:true},
+          {nr:2, text:"Sind die Induktionsschleifen bei Standardeinbau 2×10 Schwellenfächer ±0,4 m lang?", abnahme:true},
+          {nr:3, text:"Sind die FS symmetrisch aufgebaut (2×5 Schwellenfächer ±0,2 m)?", abnahme:true},
+          {nr:4, text:"Sind die Schleifenkabel in Form einer \"8\" verlegt?", abnahme:true},
+          {nr:5, text:"Sind die Schleifenkabel ordnungsgemäß an Schwellen/Schienen befestigt?", f:[12,12,12], abnahme:true},
+          {nr:6, text:"Keine Erder/Anschlussseile/Isolierstöße im FSSB-Bereich an den Schienen?", f:[12,12,12], abnahme:true},
+          {nr:7, text:"Anschlussgehäuse/Verteiler richtig montiert und geschaltet?", abnahme:true},
+          {nr:8, text:"Anschlussgehäuse/Verteiler richtig bezeichnet?", abnahme:true},
+          {nr:9, text:"Bei Y-Schwellen: Eckhalter gegen Schwellen isoliert?", f:[12,12,12], abnahme:true},
+          {nr:10, text:"Beim Einbau in Weichen: Induktionsschleifen nicht im Bereich gemeinsamer Lagereisen?", abnahme:true},
+          {nr:11, text:"Sind die Schleifenhälften etwa symmetrisch aufgeteilt (Gesamtfläche ca. 9 m²)?", abnahme:true},
+          {nr:12, text:"Liegt die Spannung an der DOV-BG zwischen 18–72 V (Polarität korrekt)?", abnahme:true},
+          {nr:13, text:"Betragen die Frequenzen 60 bzw. 80 kHz ±2 kHz?", abnahme:true},
+          {nr:14, text:"Sind die FS richtig zugeordnet (FSx=60kHz, FS1x=80kHz)?", abnahme:true},
+          {nr:15, text:"Bei Sicherheitsanwendung: Brücke \"Trennen bei sich. Anw.\" auf DOV-BG entfernt?"},
+          {nr:16, text:"Abstand zwischen HET/UT und Induktionsschleifenanfang mind. 5 m eingehalten?", abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V42",
+      titel: "Schalteinrichtung BUES 2000 (Bauart Scheidt & Bachmann)",
+      bauteil: "Schalteinrichtung – BUES 2000 (S&B)",
+      stand: "B57",
+      abschnitte: [
+        { name: "1.–4. Allgemeines, Baugruppen, Software, Zuordnung", items: [
+          {nr:1, text:"Ist die Verdrahtung ordnungsgemäß ausgeführt?", abnahme:true},
+          {nr:2, text:"Sind Schränke und Baugruppenträger fest angeschraubt?", abnahme:true},
+          {nr:4, text:"Entspricht die Bestückung der Schaltschränke dem geprüften BG-Belegungsplan?", abnahme:true},
+          {nr:5, text:"Sind die Baugruppen und Steckplätze codiert?", abnahme:true},
+          {nr:6, text:"Sind LSTG- und LSTR-Baugruppen unverwechselbar?", abnahme:true},
+          {nr:7, text:"Ist die Verkabelung des Rechnerschrankes ordnungsgemäß?", abnahme:true},
+          {nr:8, text:"Sind Stecker der Systemkabel auf Kabelabschluss und Schrankseite ordnungsgemäß gesteckt?", abnahme:true},
+          {nr:9, text:"Ist die Anwendungssoftware zugelassen und freigegeben?", abnahme:true},
+          {nr:10, text:"Entspricht die aus dem ZPAS ausgelesene Projekttabelle den genehmigten Plänen?", abnahme:true},
+          {nr:11, text:"Sind Funktions- und Stellelemente nach BG-Belegungsplan zugeordnet?", abnahme:true},
+          {nr:12, text:"Jedes Stellelement einzeln angesteuert – korrekt?", abnahme:true}
+        ]},
+        { name: "5. Funktionsprüfung", items: [
+          {nr:13, text:"Hand-Ein-/Ausschaltung der Anlage über Servicetastatur funktioniert?", abnahme:true},
+          {nr:14, text:"Blinken die grünen Kontroll-LEDs aller LSTG/R-, SST-, IN/OUT-, Signal- und CAN10/200-Baugruppen?", f:[12,12,12], abnahme:true},
+          {nr:15, text:"Sind alle roten/gelben Kontroll-LEDs im Ruhezustand dunkel?", f:[12,12,12], abnahme:true},
+          {nr:16, text:"Blinken/leuchten grüne und gelbe Kontroll-LEDs der Modulprozessor-Baugruppen?", f:[12,12,12], abnahme:true},
+          {nr:17, text:"Leuchten gelbe LEDs für Gelblampen während der Gelbphase (LSTG)?", f:[12,12,12], abnahme:true},
+          {nr:18, text:"Leuchten gelbe LEDs für Rotlampen während der Rotphase (LSTR)?", f:[12,12,12], abnahme:true},
+          {nr:19, text:"Leuchten gelbe LEDs beim Schrankenlauf auf SST-Baugruppen (ohne HSM10E)?", f:[12,12,12], abnahme:true},
+          {nr:20, text:"Leuchten LEDs der Signal-BG für ÜS/ÜSW fahrtrichtungsabhängig?", f:[12,12,12], abnahme:true},
+          {nr:21, text:"Ein-/Ausschaltung mit allen Gleis-/Handschaltmitteln/Schnittstellen korrekt?", abnahme:true}
+        ]},
+        { name: "6.–8. Schranken, Stromversorgung, Überwachung", items: [
+          {nr:22, text:"Wirkt der Motorschutz nach ca. 30s bei festgehaltenem Schrankenbaum, läuft Antrieb nach ca. 10s wieder an?", f:[12,12,12], abnahme:true},
+          {nr:23, text:"Sind die Gleichrichter (Digitrans) richtig eingestellt?", f:[12,12,12], abnahme:true},
+          {nr:24, text:"Ist die Erdung der Anlage (Personen-/Beeinflussungsschutz) ordnungsgemäß?", abnahme:true},
+          {nr:25, text:"Ist die Anlage erdfrei?", f:[6,6,6], abnahme:true},
+          {nr:26, text:"Belastungsprüfung der Batterie: wirkt die LFÜ bei Netztrennung und mehrfachem Ein-/Ausschalten?", f:[12,12,12], abnahme:true},
+          {nr:27, text:"Werden Fehler, LFÜ, ZÜM und Störung einzeln nachgeahmt korrekt übertragen/gesperrt?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "9.–10. Diagnose, Blitzschutz", items: [
+          {nr:28, text:"Diagnose ausgewertet?", f:[12,12,12], abnahme:true},
+          {nr:29, text:"Blitzschutz-Module (falls vorhanden) geprüft?", f:[12,12,12], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315V43",
+      titel: "BÜP 93 – Schalteinrichtung",
+      bauteil: "Schalteinrichtung – BÜP 93",
+      stand: "B48",
+      abschnitte: [
+        { name: "1.–2. Allgemeines, Stromversorgung", items: [
+          {nr:1, text:"Ist die Verdrahtung ordnungsgemäß ausgeführt?", abnahme:true},
+          {nr:2, text:"Ist die Uhrzeit richtig eingestellt (Winterzeit)?", f:[12,12,12], abnahme:true},
+          {nr:3, text:"Ist die Programmgruppe (Platz 1) nach gültigem Schaltplan eingestellt?", abnahme:true},
+          {nr:4, text:"Ist die Zeitprogrammierung (Platz 1) nach gültigem Schaltplan eingestellt?", abnahme:true},
+          {nr:5, text:"Bei vorgeschalteten Lichtzeichen: erfolgt Anschaltung vLZ Rot zur vorgesehenen Zeit?", f:[6,6,6], abnahme:true},
+          {nr:6, text:"Leuchten die LEDs der 5V-Stromversorgungen auf der EGS-Baugruppe?", f:[12,12,12], abnahme:true},
+          {nr:7, text:"Sind am Ladegleichrichter GMC die LFÜ-Werte (Konstantspannung, Unterspannungsmeldung -0,05V/Z) korrekt eingestellt?", f:[12,12,12], abnahme:true},
+          {nr:8, text:"Anlagen mit Halbschranken: LFÜ (falls vorhanden) auf 37,8 V eingestellt?", f:[12,12,12], abnahme:true},
+          {nr:10, text:"Werden nach 1h Ladungsausfall die Überwachungssignale korrekt gesperrt?", abnahme:true},
+          {nr:11, text:"Ist LFÜ (falls vorhanden) auf 39,0 V eingestellt?", f:[12,12,12], abnahme:true},
+          {nr:15, text:"Werden nach Netzabschaltung (LED \"NÜ\" verlischt) ab nächster Zugfahrt die Überwachungssignale gesperrt?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "3. Funktionsprüfung der BF-Stromkreise", items: [
+          {nr:16, text:"Fällt das BF-Relais ab bei Unterbrechung der RHÜ-Relais (Lz1–Lz10, Kontakt 14)?", abnahme:true},
+          {nr:21, text:"Fällt das BF-Relais ab bei Unterbrechung der RNÜ-Relais (Lz1–Lz10, Kontakt 04)?", abnahme:true},
+          {nr:26, text:"Fällt das BF-Relais ab bei Unterbrechung der Üz-Relais (Antrieb 1–4, Kontakt 02)?", abnahme:true},
+          {nr:30, text:"Fällt das BF-Relais ab bei Unterbrechung der Üo-Relais (Antrieb 1–4)?", abnahme:true},
+          {nr:34, text:"BF-Haltestromkreis HF-Überwachung: analoge Relaisprüfung für RHÜ1–5, Üz1–4 bei SF/SchZu?", abnahme:true},
+          {nr:47, text:"BF-Haltestromkreis HF+NF-Überwachung: analoge Relaisprüfung für RHÜ/RNÜ-Paare und Üz/Üo?", abnahme:true}
+        ]},
+        { name: "4.–5. Pr-Setzkreis, Funktionsprüfung nach Messblatt", items: [
+          {nr:60, text:"Zieht das Pr-Relais beim Schließen der ÜHmg-Relais-Kontakte (Antrieb 1–4) wieder an?", abnahme:true},
+          {nr:68, text:"Zieht das Pr-Relais beim Schließen der Üz-Relais-Kontakte (Antrieb 1–4) wieder an?", abnahme:true},
+          {nr:76, text:"Leuchten die richtigen LEDs bei Befahrung der Fahrzeugsensoren in beiden Richtungen (Baugruppen Ea/Eb)?", abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315A44",
+      titel: "Schalteinrichtung RBÜT – Anlagen Bauart Pintsch BAMAG",
+      bauteil: "Schalteinrichtung – RBÜT (Pintsch BAMAG)",
+      stand: "B57",
+      abschnitte: [
+        { name: "1.–4. Allgemeines, Baugruppen, Software, Zuordnung", items: [
+          {nr:1, text:"Ist die Verdrahtung ordnungsgemäß ausgeführt?", abnahme:true},
+          {nr:2, text:"Sind Baugruppenträger gemäß PT2 bestückt, Baugruppen zugelassen/freigegeben?", abnahme:true},
+          {nr:4, text:"Codierschalter der Rückwandplatinen (GBP/LBP/SBP) gemäß PT2 eingestellt?", abnahme:true},
+          {nr:5, text:"Sind die Baugruppenträger fest angeschraubt?", abnahme:true},
+          {nr:6, text:"Ist die RBÜT-Software zugelassen/freigegeben (Kompatibilitätstabelle)?", abnahme:true},
+          {nr:7, text:"Checksumme im PT2 identisch mit Aufklebern auf den drei CPUs?", abnahme:true},
+          {nr:8, text:"Checksumme im PT2 identisch mit per Laptop ausgelesener Checksumme?", abnahme:true},
+          {nr:9, text:"Funktionselemente (Lichtzeichen, Schrankenantriebe, Gleisschaltmittel, ÜS, Handschalteinrichtungen) gemäß PT2 zugeordnet?", abnahme:true},
+          {nr:10, text:"Max. Schleifenwiderstand 1,62 Ω der Kabeladern zu Lichtzeichen ermittelt/dokumentiert?", abnahme:true}
+        ]},
+        { name: "5. Funktionsprüfung", items: [
+          {nr:12, text:"Leuchten Batterie-/Netzüberwachungs-LEDs \"TIEF1/11\" und \"NÜ\" auf BÜ/SV/PBA-Baugruppe?", f:[12,12,12], abnahme:true},
+          {nr:13, text:"Leuchtet LED \"LFÜ\" auf der BÜ/SV/PBA-Baugruppe?", f:[12,12,12], abnahme:true},
+          {nr:14, text:"Leuchten die 5 LEDs \"Vcc\" auf der BÜ/SV/PBA-Baugruppe?", f:[12,12,12], abnahme:true},
+          {nr:15, text:"Blinken die \"RUN\"-LEDs aller CPU-Baugruppen?", f:[12,12,12], abnahme:true},
+          {nr:16, text:"Zeigen LED-Anzeigen FS1–3/FS11–13 korrektes High-/Low-Signal an den ANP-Baugruppen?", f:[12,12,12], abnahme:true},
+          {nr:17, text:"Leuchten LED-Anzeigen aller Handschaltmittel auf den ANP-Baugruppen?", f:[12,12,12]},
+          {nr:18, text:"Leuchtet LED \"Grundst.\" aller LSL-Baugruppen?", f:[12,12,12]},
+          {nr:19, text:"Leuchten LEDs \"Hmg\"/\"Oben\" aller LSS-Baugruppen?", f:[12,12,12]},
+          {nr:20, text:"Leuchtet LED \"Not-zu\" aller LSS-Baugruppen?", f:[12,12,12]},
+          {nr:21, text:"BÜ gesichert: korrekte LED-Anzeigen je Überwachungsart (ÜS/Hp/Fü)?", abnahme:true},
+          {nr:22, text:"Ein-/Ausschaltung gemäß PT2 mit allen Gleis-/Handschaltmitteln korrekt?", abnahme:true}
+        ]},
+        { name: "6.–9. Lichtzeichen, Schranken, Fahrzeugsensoren, Stromversorgung", items: [
+          {nr:23, text:"Leuchten LEDs \"HF\"/\"NF\" für Gelb-/Rotlampen während der jeweiligen Phase korrekt (LSL-Baugruppen)?", abnahme:true},
+          {nr:30, text:"Schließen Ausfahrschranken über Ersatzschließen (nur LzHH, falls projektiert)?", f:[12,12,12], abnahme:true},
+          {nr:33, text:"Bleiben Straßensignale eingeschaltet, wenn nach Ausschaltung eine Schranke in unterer Endlage bleibt?", f:[12,12,12], abnahme:true},
+          {nr:34, text:"Wird Rotlicht ohne vorheriges Gelblicht eingeschaltet, wenn Schranken obere Endlage verlassen?", f:[12,12,12], abnahme:true},
+          {nr:35, text:"Fahrzeugsensoren: LEDs FS1/FS2/FS111/112 während Befahren dunkel (Einschaltstelle)?", f:[12,12,12], abnahme:true},
+          {nr:36, text:"LEDs FS11/FS12 während Befahren dauernd an (Einschaltpunkt)?", f:[12,12,12], abnahme:true},
+          {nr:39, text:"Ist die Erdung (Personen-/Beeinflussungsschutz) ordnungsgemäß?", abnahme:true},
+          {nr:40, text:"Ist die Anlage erdfrei?", f:[6,6,6], abnahme:true},
+          {nr:41, text:"Wirkt die LFÜ bei Netzabschaltung und mehrfachem Ein-/Ausschalten?", f:[12,12,12], abnahme:true},
+          {nr:45, text:"Diagnose ausgewertet?", f:[12,12,12], abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315A45",
+      titel: "Schalteinrichtung Simis LC – Anlagen Bauart Siemens AG",
+      bauteil: "Schalteinrichtung – Simis LC (Siemens)",
+      stand: "B77",
+      abschnitte: [
+        { name: "1.–4. Allgemeines, Baugruppen, Software, Zuordnung", items: [
+          {nr:1, text:"Ist die Verdrahtung ordnungsgemäß ausgeführt (Korrosion, poröse Adern, Isolation)?", f:[12,12,12], abnahme:true},
+          {nr:2, text:"Ist die Abstützung des Rechnerschrankes fest am Boden verschraubt?", abnahme:true},
+          {nr:3, text:"Sind die Baugruppen in der aktuellen KompDok-Liste zugelassen/freigegeben?", abnahme:true},
+          {nr:4, text:"Entspricht die Bestückung des Rechnerschrankes den geprüften Plänen?", abnahme:true},
+          {nr:5, text:"Sind Baugruppen und Steckplätze codiert?", abnahme:true},
+          {nr:6, text:"Sind Stecker der Prozesskabel ordnungsgemäß aufgesteckt?", abnahme:true},
+          {nr:7, text:"Sind Baugruppen/Bauteile in ordnungsgemäßem Zustand (keine eingebrannten Kontakte, defekte Kondensatoren)?", f:[12,12,12], abnahme:true},
+          {nr:8, text:"Ist die Anwendungssoftware zugelassen und freigegeben?", abnahme:true},
+          {nr:9, text:"Ist die in genehmigten Plänen angegebene Software installiert?", abnahme:true},
+          {nr:10, text:"Ist die mit der Diagnoseeinrichtung ausgelesene MD4-Signatur korrekt?", abnahme:true},
+          {nr:11, text:"Sind Funktions- und Stellelemente nach Plänen zugeordnet?", abnahme:true},
+          {nr:12, text:"Jedes Stellelement einzeln angesteuert (Dimotools) – korrekt?", abnahme:true},
+          {nr:13, text:"Widerstand der Kabeladern zu den Lichtzeichen ermittelt/dokumentiert?", abnahme:true}
+        ]},
+        { name: "5. Funktionsprüfung", items: [
+          {nr:14, text:"Leuchtet bei Handeinschaltung (HES) die Kontrollleuchte?", f:[12,12,12], abnahme:true},
+          {nr:15, text:"Blinkt ca. 5s nach Umstellen des Betriebsartenschalters auf \"Grundstellung\"/\"Wartung\" die rote Kontrollleuchte?", f:[12,12,12], abnahme:true},
+          {nr:16, text:"Leuchten Stromversorgungs-LEDs \"Uin/Uout\" bzw. \"Vin/Vout\", läuft der Lüfter, Kabel fest verriegelt?", f:[12,12,12], abnahme:true},
+          {nr:17, text:"Auf ECC-CU-Baugruppen: alle gelben/grünen LEDs an, rote dunkel?", f:[12,12,12], abnahme:true},
+          {nr:18, text:"Leuchten grüne PSS-LEDs der WOM-/UNOM-/BADOM-/LESOM-Baugruppen?", f:[12,12,12], abnahme:true},
+          {nr:19, text:"Leuchten LEDs der Kommandos/Meldungen gem. Projektierung auf UNOM-Baugruppe?", f:[12,12,12], abnahme:true},
+          {nr:20, text:"Leuchten LEDs \"...op\" (open) der BADOM-Baugruppe?", f:[12,12,12], abnahme:true},
+          {nr:21, text:"BÜ gesichert: leuchten LEDs für gelbe Signale während Gelbphase (LESOM)?", f:[12,12,12], abnahme:true},
+          {nr:22, text:"Leuchten LEDs für rote Signale während Rotphase (LESOM)?", f:[12,12,12], abnahme:true},
+          {nr:23, text:"Bei LED-Lichtzeichen: bleibt bei Abschaltung einer Teilbatterie mind. ein rotes Lichtzeichen je Gleisseite/vLz-Richtung an?", f:[12,12,12], abnahme:true},
+          {nr:25, text:"Leuchten LEDs \"...cl\" (close) der BADOM-Baugruppe?", f:[12,12,12], abnahme:true},
+          {nr:26, text:"Bei ÜS/ÜSOE: leuchten LEDs der LESOM-Baugruppe für ÜS/ÜSW fahrtrichtungsabhängig?", f:[12,12,12], abnahme:true},
+          {nr:27, text:"Ein-/Ausschaltung mit allen Gleis-/Handschaltmitteln/Schnittstellen korrekt?", abnahme:true}
+        ]},
+        { name: "6.–8. Stromversorgung, Überwachung, Diagnose", items: [
+          {nr:28, text:"Sind die Gleichrichter richtig eingestellt (Dimotools)?", f:[12,12,12], abnahme:true},
+          {nr:29, text:"Ist die Erdung (Personen-/Beeinflussungsschutz) ordnungsgemäß?", abnahme:true},
+          {nr:30, text:"Ist die Anlage erdfrei?", f:[6,6,6], abnahme:true},
+          {nr:31, text:"Funktioniert die Erdschlussmeldeeinrichtung (Erdschluss <20 kΩ testen)?", f:[12,12,12], abnahme:true},
+          {nr:32, text:"Belastungsprüfung der Batterie: wirkt die LFÜ bei Netztrennung und mehrfachem Ein-/Ausschalten?", f:[12,12,12], abnahme:true},
+          {nr:33, text:"24V-Wandler-Abschaltprüfung (SV-Rahmen S25160-C1-B9): korrekte Reaktionen (Hp/Fü/ÜS)?", f:[12,12,12], abnahme:true},
+          {nr:34, text:"Werden Fehler/LFÜ/ZÜM/Störung einzeln nachgeahmt korrekt übertragen/gesperrt?", f:[12,12,12], abnahme:true},
+          {nr:35, text:"Diagnose ausgewertet?", f:[12,12,12], abnahme:true},
+          {nr:36, text:"Instandsetzung: nach Baugruppentausch stets Funktionsprüfung durchführen, nur zugelassene Bauteile einbauen.", abnahme:true}
+        ]}
+      ]
+    },
+    {
+      vordruck: "892.9315A47",
+      titel: "Radarsensoranlage für Gefahrenraum-Freimeldung von Bahnübergängen (Honeywell)",
+      bauteil: "Gefahrenraumfreimeldung – Radarsensor (Honeywell)",
+      stand: "B65",
+      abschnitte: [
+        { name: "1. Allgemeines", items: [
+          {nr:1, text:"Sind die Komponenten der GFR-Außenanlage projektierungsgemäß montiert?", abnahme:true},
+          {nr:2, text:"Ist die GFR-Anlage entsprechend den freigegebenen Plänen ausgeführt?", abnahme:true},
+          {nr:3, text:"Ist das Radarscannergehäuse korrekt verschlossen?", abnahme:true},
+          {nr:4, text:"Ist der Schutzdeckel für die Wartungsöffnung korrekt verschlossen?", abnahme:true},
+          {nr:5, text:"Liegt eine Einzelfrequenzzuteilung der BNetzA vor?", abnahme:true},
+          {nr:6, text:"Liegt die gültige Einzelfrequenzzuteilungsurkunde der BNetzA vor Ort aus?", f:[12,12,12], abnahme:true},
+          {nr:7, text:"Ist das Radarscannergehäuse unbeschädigt?", f:[6,6,6], abnahme:true},
+          {nr:8, text:"Ist das Radarscannergehäuse frei von Schmutz?", f:[6,6,6], abnahme:true},
+          {nr:9, text:"Sind Befestigungsschrauben der Grundplatte am Fundament festgezogen?", f:[6,6,6], abnahme:true},
+          {nr:10, text:"Sind Befestigungsschrauben des Radarscanners festgezogen?", f:[6,6,6], abnahme:true},
+          {nr:11, text:"Sind Befestigungsschrauben der Erdverbindungen festgezogen?", f:[6,6,6], abnahme:true},
+          {nr:12, text:"Sind die Tripelspiegel unbeschädigt, Kanten nicht verbogen/geknickt?", f:[6,6,6], abnahme:true},
+          {nr:13, text:"Sind Befestigungsschrauben der Tripelspiegel fest, Standrohre stabil?", f:[6,6,6], abnahme:true},
+          {nr:14, text:"Ist der Gefahrenraum (mind. 1 m Umgebung) frei von Hindernissen (Bewuchs, Verkehrszeichen, Material, Zäune)?", f:[6,6,6], abnahme:true},
+          {nr:15, text:"Wurde die GFR-Datei archiviert?", abnahme:true},
+          {nr:16, text:"Batterien (CR2430) auf Steuermodul A2 getauscht (bei Systemsoftware <A8 nur durch Hersteller)?", f:[60,60,60]}
+        ]},
+        { name: "2. Vorprüfungen", items: [
+          {nr:17, text:"Ist die Uhrzeit richtig programmiert (immer Winterzeit)?", f:[6,6,6], abnahme:true},
+          {nr:18, text:"Wurde der RAM-Test erfolgreich durchgeführt?", abnahme:true},
+          {nr:19, text:"Funktioniert das Relaismodul A4 (K2, Kontakt 5-6) korrekt?", f:[6,6,6], abnahme:true},
+          {nr:20, text:"Funktioniert die Heizung?", f:[6,6,6], abnahme:true}
+        ]},
+        { name: "3. Systemprüfungen", items: [
+          {nr:21, text:"Sind die Konfigurationsparameter von Kanal A/B korrekt?", abnahme:true},
+          {nr:23, text:"Sind die Pegelschwellwerte richtig konfiguriert?", f:[12,12,12], abnahme:true},
+          {nr:24, text:"Ist der max. Pegel an den Tripelspiegeln eingestellt (mind. 1 V)?", f:[12,12,12], abnahme:true},
+          {nr:25, text:"Ist der Kalibrationsfaktor im Bereich 0,85–1,2?", abnahme:true},
+          {nr:26, text:"Ist der Kalibrationsfaktor im Bereich 0,75–1,35?", f:[12,12,12], abnahme:true},
+          {nr:27, text:"Erreicht der Radarscanner nach Anlegen eines Testsignals den korrekten Zustand?", abnahme:true},
+          {nr:30, text:"Führt ein entlang der Umfassungslinie bewegter Prüfkörper (oder Person) zur Ausgabe \"belegt\"?", f:[12,12,12], abnahme:true}
+        ]},
+        { name: "4. Abschlussprüfungen", items: [
+          {nr:31, text:"Gibt der Radarscanner nach START_GFR-Signal innerhalb max. 11s \"frei\" aus?", f:[12,12,12], abnahme:true},
+          {nr:32, text:"War der abschließende Funktionstest der GFR-Anlage erfolgreich?", f:[12,12,12], abnahme:true}
+        ]}
+      ]
+    },
+  ];
+
+  function renderList(filter){
+    var container = document.getElementById('mbListItems');
+    container.innerHTML = '';
+    var q = (filter || '').toLowerCase();
+    merkblaetter.forEach(function(mb, idx){
+      var hay = (mb.vordruck + ' ' + mb.titel + ' ' + mb.bauteil).toLowerCase();
+      if (q && hay.indexOf(q) === -1) return;
+      var div = document.createElement('div');
+      div.className = 'mb-item';
+      div.setAttribute('data-idx', idx);
+      div.innerHTML = '<span class="vnr">' + mb.vordruck + '</span>' + mb.titel;
+      div.addEventListener('click', function(){
+        document.querySelectorAll('.mb-item').forEach(function(el){ el.classList.remove('active'); });
+        div.classList.add('active');
+        renderDetail(idx);
+      });
+      container.appendChild(div);
+    });
+  }
+
+  function renderDetail(idx){
+    var mb = merkblaetter[idx];
+    var html = '<h3>' + mb.titel + '</h3>';
+    html += '<div class="mb-meta">Vordruck ' + mb.vordruck + ' &middot; Bauteil: ' + mb.bauteil + ' &middot; Stand: ' + mb.stand + '</div>';
+    mb.abschnitte.forEach(function(abschnitt){
+      html += '<div class="mb-abschnitt">' + abschnitt.name + '</div>';
+      html += '<table class="mb-table"><tr><th class="mb-nr">Nr.</th><th>Tätigkeit / Prüfpunkt</th>';
+      freqCols.forEach(function(c){ html += '<th class="mb-freq" title="' + freqColsFull[c] + '">' + c + '</th>'; });
+      html += '<th class="mb-mark">Abn./Umb.</th></tr>';
+      abschnitt.items.forEach(function(it){
+        html += '<tr><td class="mb-nr">' + it.nr + '</td><td>' + it.text + (it.bemerkung ? ' <em style="color:var(--muted)">(' + it.bemerkung + ')</em>' : '') + '</td>';
+        freqCols.forEach(function(c, i){
+          html += '<td class="mb-freq">' + (it.f ? it.f[i] : '') + '</td>';
+        });
+        html += '<td class="mb-mark">' + (it.abnahme ? '✕' : '') + '</td></tr>';
+      });
+      html += '</table>';
+    });
+    document.getElementById('mbDetail').innerHTML = html;
+  }
+
+  document.getElementById('mbSearch').addEventListener('input', function(e){
+    renderList(e.target.value);
+  });
+
+  renderList('');
+  if (merkblaetter.length) {
+    document.querySelector('.mb-item').classList.add('active');
+    renderDetail(0);
+  }
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Ril 892 – Zugbeeinflussungsanlagen (PZB/LZB)</title>
+<style>
+  :root{
+    --bg:#0f1720; --panel:#182432; --panel2:#1f2e40;
+    --accent:#e2001a; --accent2:#ff6b6b; --text:#e8edf3; --muted:#9fb0c3;
+    --ok:#2ecc71; --warn:#f4b400; --line:#33465c;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);}
+  header{background:linear-gradient(135deg,#1a2636,#0f1720);padding:20px 28px;border-bottom:3px solid var(--accent);}
+  header a.back{color:var(--accent2);font-size:12px;text-decoration:none;}
+  header h1{margin:6px 0 0;font-size:22px;}
+  header p{margin:4px 0 0;color:var(--muted);font-size:13px;}
+  nav{display:flex;gap:6px;flex-wrap:wrap;background:var(--panel);padding:10px 28px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10;}
+  nav button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer;}
+  nav button.active{background:var(--accent);border-color:var(--accent);}
+  main{padding:22px 28px 60px;max-width:1100px;margin:0 auto;}
+  .view{display:none;}
+  .view.active{display:block;}
+  h2{border-left:4px solid var(--accent);padding-left:10px;}
+  h3{color:var(--accent2);font-size:15px;margin-top:26px;}
+  .hint{color:var(--muted);font-size:13px;}
+  /* Mindmap */
+  .branch{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:10px;overflow:hidden;}
+  .branch-head{padding:12px 16px;cursor:pointer;font-weight:600;display:flex;justify-content:space-between;align-items:center;}
+  .branch-head:hover{background:var(--panel2);}
+  .branch-body{display:none;padding:0 16px 14px;color:var(--muted);font-size:13.5px;line-height:1.6;}
+  .branch.open .branch-body{display:block;}
+  .branch.open .arrow{transform:rotate(90deg);}
+  .arrow{transition:transform .15s;color:var(--accent);}
+  .branch-body ul{margin:6px 0;padding-left:18px;}
+  .branch-body li{margin-bottom:4px;}
+  .tag{display:inline-block;background:var(--panel2);color:var(--accent2);font-size:11px;padding:1px 7px;border-radius:8px;margin-right:5px;}
+  /* Checkliste */
+  .step{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:10px 14px;margin-bottom:8px;cursor:pointer;font-size:13.5px;}
+  .step.done{border-left-color:var(--ok);opacity:.6;text-decoration:line-through;}
+  .step b{color:var(--accent2);text-decoration:none;display:inline;}
+  .step.done b{color:var(--ok);}
+  .steps-group{margin-top:18px;}
+  /* Kennzahlen tables */
+  table{width:100%;border-collapse:collapse;margin:10px 0 20px;font-size:13px;}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;}
+  th{background:var(--panel2);color:var(--accent2);}
+  tr:nth-child(even){background:#151f2b;}
+  .kbox{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin-bottom:18px;}
+  /* Merkblatt-Katalog */
+  #mbSearch{width:100%;padding:10px 14px;font-size:14px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);margin-bottom:14px;}
+  .mb-list{display:grid;gap:8px;margin-bottom:20px;}
+  .mb-item{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer;}
+  .mb-item:hover{border-color:var(--accent);}
+  .mb-item .mid{color:var(--accent2);font-size:11px;}
+  .mb-item .mtitle{font-weight:600;font-size:14px;}
+  .mb-detail{background:var(--panel);border:1px solid var(--accent);border-radius:10px;padding:16px 20px;}
+  .mb-mark{text-align:center;width:70px;}
+  .mb-mark.on{color:var(--ok);font-weight:700;}
+  .close-detail{float:right;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:4px 10px;cursor:pointer;}
+</style>
+</head>
+<body>
+<div id="pwGate" style="position:fixed;inset:0;background:#0f1720;color:#e8edf3;display:flex;align-items:center;justify-content:center;z-index:99999;font-family:'Segoe UI',Arial,sans-serif;">
+  <div style="background:#182432;border:1px solid #33465c;border-radius:12px;padding:28px 32px;max-width:320px;width:90%;text-align:center;">
+    <h2 style="margin:0 0 14px;font-size:17px;">Zugang geschützt</h2>
+    <input id="pwInput" type="password" placeholder="Passwort" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid #33465c;background:#1f2e40;color:#e8edf3;font-size:14px;margin-bottom:10px;box-sizing:border-box;" onkeydown="if(event.key==='Enter')checkPw()">
+    <button onclick="checkPw()" style="width:100%;padding:10px;border-radius:8px;border:none;background:#e2001a;color:#fff;font-size:14px;cursor:pointer;">Öffnen</button>
+    <p id="pwError" style="color:#ff6b6b;font-size:12px;margin:10px 0 0;display:none;">Falsches Passwort.</p>
+  </div>
+</div>
+<script>
+(function(){
+  var ok = localStorage.getItem('ril892auth') === 'ok';
+  if(ok){
+    var g=document.getElementById('pwGate');
+    if(g) g.style.display='none';
+  }
+  window.checkPw = function(){
+    var v = document.getElementById('pwInput').value;
+    if(v === '1234'){
+      localStorage.setItem('ril892auth','ok');
+      document.getElementById('pwGate').style.display='none';
+    } else {
+      document.getElementById('pwError').style.display='block';
+    }
+  };
+})();
+</script>
+
+
+<header>
+  <a class="back" href="ril892_zentrum.html">← Zurück zum Hub</a>
+  <h1>Ril 892 — Zugbeeinflussungsanlagen (PZB/LZB)</h1>
+  <p>892.9107 Grundsätze PZB + 892.9207 Arbeitsinformationen (PZB/LZB) + 892.9307 Anhang 7 Merk-/Messblätter.</p>
+</header>
+
+<nav>
+  <button class="active" data-view="mindmap">Mindmap PZB/LZB</button>
+  <button data-view="checkliste">Checkliste: Gleismagnet prüfen</button>
+  <button data-view="kennzahlen">Kennzahlen &amp; Referenzwerte</button>
+  <button data-view="katalog">Merkblätter (892.9307)</button>
+</nav>
+
+<main>
+
+  <!-- MINDMAP -->
+  <section id="mindmap" class="view active">
+    <h2>Mindmap — PZB (892.9107 Grundsätze) &amp; LZB (892.9207A10 Arbeitsinformationen)</h2>
+    <p class="hint">Klick auf einen Ast zum Auf-/Zuklappen. Zwei Technikfamilien: PZB (punktförmig, Gleismagnete) und LZB (linienförmig, Linienleiter + Innenanlagen-Kette).</p>
+
+    <div class="branch open">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>1. PZB — §1–3 Grundlagen &amp; Bestandteile</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <p>PZB = verdeckt arbeitende, zuverlässige Überwachungseinrichtung. Besteht aus streckenseitiger Ausrüstung (Gleismagnet oder Geschwindigkeitsüberwachungseinrichtung GÜ, Kabel, Schalteinrichtung) und fahrzeugseitiger Ausrüstung (Fahrzeugmagnet, Fahrzeuggerät, Bedieneinrichtung, Anzeige, Bremszugriff).</p>
+        <ul>
+          <li><b>Nicht gesteuerter Gleismagnet (GM):</b> Gleismagnet + Befestigungsteile — stets wirksam.</li>
+          <li><b>Gesteuerter Gleismagnet:</b> zusätzlich Steuerkabel + Schalteinrichtungen — wirksam bei geöffneten Kontakten.</li>
+          <li><b>Geschwindigkeitsüberwachungseinrichtung (GÜ):</b> Einschaltmagnet, Gleismagnet, Ausschaltmagnet, Steuerkabel, Schaltkasten (Zeitkreis/Kontakte/Bedieneinrichtung), Energieversorgung.</li>
+          <li><b>GM-Typen:</b> Einfach-GM (ein Schwingkreis: 500/1000/2000 Hz) oder Doppel-GM (Basis 2000 Hz + Zusatzschaltung 1000 Hz).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>2. PZB — §4–5 Aufgabe, Anordnung &amp; Festlegungen</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>Aufgabe:</b> Zwangsbremsung bei Nichtbeachtung von Halt zeigenden Hauptsignalen, Vorsignalen in Warnstellung, Bü-Überwachungssignalen, Lf-Signalen, Geschwindigkeitsanzeigern.</li>
+          <li><b>Anordnung:</b> nach Ril 819.1310 (Planung).</li>
+          <li><b>Schutzhinweise:</b> ca. 300 V an nicht isolierten Leitungsteilen während Zugvorbeifahrt — nicht berühren!</li>
+          <li><b>Lagerung ausgebauter GM:</b> mind. 2 m vom Gleis entfernt, kurzgeschlossen, Anschlusskammer vor Feuchtigkeit schützen.</li>
+          <li><b>Nicht eingebaute/temporär entfernte GM:</b> generell mit Kurzschlussbrücken unwirksam schalten.</li>
+          <li><b>Abweichung vom Regelzustand:</b> GM kurzschließen bzw. GÜ unwirksam schalten, Fahrdienstleiter sofort verständigen (Zugverständigung nach Ril 408.0651).</li>
+          <li><b>Vorübergehende Langsamfahrstellen:</b> Kennziffer 0,5/1–7 → Fachlinie Fahrbahn; Kennziffer 8+ → Fachlinie LST.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>3. LZB — Bauformen &amp; Innenanlage (Zentrale)</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <p>Bauformen: LZB L72 und LZB L72 CE.</p>
+        <ul>
+          <li><b>Rechnerschrank</b> — LZB-Rechner GEI 6000/6000-2/6000-3.</li>
+          <li><b>Übertragerschrank (ÜTR-Schrank)</b> — Linienleiterkanäle, RSTW-/NZE-Kanäle.</li>
+          <li><b>Ein-/Ausgabeschrank (E/A-Schrank)</b> — Schnittstelle zu Stellwerkstechnik.</li>
+          <li><b>Fernsteuergestell (FSTL)</b> — Fernwirkung zwischen LZB-Zentrale und Stellwerk.</li>
+          <li><b>Kabelendgestell (KEG), LAN-COP-L-Schrank, Wartungsplatz, Datenaufzeichnungsgerät (LZB-DAG bzw. DE/TELAG).</b></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>4. LZB — Außenanlage &amp; Informationsübertragung</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>Kurzschleifenfernspeisegerät (KFS)</b> — speist Linienleiter (LL) über Kurzschleifen.</li>
+          <li><b>Anfangsgerät (A-Gerät/VE-Gerät)</b> — Streckenanfang der LZB-Informationsübertragung.</li>
+          <li><b>Verstärkerschrank</b> — Signalverstärkung entlang der Strecke.</li>
+          <li><b>Potentialtrennschrank (PTS)</b> — galvanische Trennung.</li>
+          <li><b>Informationsübertragung:</b> zwei Systemvarianten — Einzelfrequenz-Übertragung und Trägerfrequenz-System.</li>
+          <li><b>Linienleiter (LL) / LZB-Informationskabel (Info-Kabel)</b> — physische Übertragungsstrecke im Gleis.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>5. Streckenanschlag (StreA) — S-Bahn Berlin „Fahrsperre“</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <p>Eigenständiges mechanisches Zugbeeinflussungssystem der S-Bahn Berlin (System Fsp), unabhängig von PZB/LZB. Referenzunterlagen: Prüfblatt der funktionsbestimmenden Maße, Anordnungsfälle/Ausführungen, zulässige Maßabweichungen (Instandhaltung/Neu- und Umbau), Systemmaße am Gleis, Bauteil-Benennung &amp; Schmierstellen, Regel-/Sonderausführungen.</p>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- CHECKLISTE -->
+  <section id="checkliste" class="view">
+    <h2>Checkliste — Gleismagnet (GM) prüfen (892.9307A01)</h2>
+    <p class="hint">Kernprüfung der PZB-Streckeneinrichtung bei Inspektion bzw. Abnahme-/Umbauprüfung. Klick auf einen Schritt zum Abhaken.</p>
+
+    <div class="steps-group">
+      <h3>Sichtprüfung Einbau &amp; Befestigung</h3>
+      <div class="step" onclick="toggleStep(this)"><b>1.</b> Richtiger Einbauort gemäß sicherungstechnischem Lageplan?</div>
+      <div class="step" onclick="toggleStep(this)"><b>2.</b> Richtige GM-Art eingebaut (500/1000/2000 Hz, Einfach- oder Doppel-GM)?</div>
+      <div class="step" onclick="toggleStep(this)"><b>3.</b> Äußerer Zustand von Kabel, Schienenfußklammern und Schienenfußabzweigen in Ordnung?</div>
+      <div class="step" onclick="toggleStep(this)"><b>4.</b> Sitzen alle Bauteile fest? Einbaugrenzmaße eingehalten?</div>
+      <div class="step" onclick="toggleStep(this)"><b>5.</b> Kabelzuführung und -einführung am Gleismagnet in Ordnung?</div>
+    </div>
+
+    <div class="steps-group">
+      <h3>Anschlusskammer</h3>
+      <div class="step" onclick="toggleStep(this)"><b>6.</b> Teile in der Anschlusskammer sauber, unbeschädigt, Klemmen richtig beschaltet und festgezogen?</div>
+      <div class="step" onclick="toggleStep(this)"><b>7.</b> Keine gebrochenen Litzen oder abgerissenen internen Drahtverbindungen (Spule/Kondensator)?</div>
+      <div class="step" onclick="toggleStep(this)"><b>8.</b> Anschlusskammer gut abgedichtet und trocken, Kabelabschirmung ohne Gehäusekontakt?</div>
+    </div>
+
+    <div class="steps-group">
+      <h3>Elektrische Prüfung</h3>
+      <div class="step" onclick="toggleStep(this)"><b>9.</b> Isolationswiderstand messen: bei Abnahme/Umbau ≥ 10 MΩ, bei Inspektion ≥ 0,5 MΩ (GM ohne Kabel: gegen Gehäuse messen).</div>
+      <div class="step" onclick="toggleStep(this)"><b>10.</b> Messung mit Gleismagnetprüfgerät — Ergebnisse innerhalb der zulässigen Wertebereiche?</div>
+      <div class="step" onclick="toggleStep(this)"><b>11.</b> GM bei allen möglichen Signalbegriffen (und ggf. Weichenlagen) korrekt wirksam/unwirksam geschaltet?</div>
+    </div>
+
+    <div class="steps-group">
+      <h3>Schienenfußkabel (falls verwendet)</h3>
+      <div class="step" onclick="toggleStep(this)"><b>12.</b> Schienenfußkabel liegt glatt am Schienenfuß, Schienenfußklammern ordnungsgemäß befestigt.</div>
+      <div class="step" onclick="toggleStep(this)"><b>13.</b> Schutzschlauch des PZB-Anschlusskabels ordnungsgemäß befestigt, umhüllt Kabel bis Kabelverteiler/Trog/Erdreich.</div>
+    </div>
+  </section>
+
+  <!-- KENNZAHLEN -->
+  <section id="kennzahlen" class="view">
+    <h2>Kennzahlen &amp; Referenzwerte</h2>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Legende Merkblatt-Katalog</h3>
+      <table>
+        <tr><th>Spalte</th><th>Bedeutung</th></tr>
+        <tr><td>§28 / §29 / §30</td><td>Instandhaltungsfrist (Monate) je Arbeitsverantwortlichem / Meister LST — Absatz-Nr. nach Ril 892.0103</td></tr>
+        <tr><td>ALV / Bez L</td><td>Frist bei "Arbeiten lassen vor Ort" bzw. Bezirksleiter (Absatz 40)</td></tr>
+        <tr><td>Abn./Umb.</td><td>Abnahme- bzw. Umbauprüfung (einmalig nach Montage/Instandsetzung)</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Isolationswiderstand Gleismagnet (892.9307A01)</h3>
+      <table>
+        <tr><th>Prüfanlass</th><th>Mindestwert</th></tr>
+        <tr><td>Abnahme-/Umbauprüfung</td><td>≥ 10 MΩ</td></tr>
+        <tr><td>Inspektion</td><td>≥ 0,5 MΩ</td></tr>
+      </table>
+      <p class="hint">Bei einem GM ohne Kabel wird der Isolationswiderstand gegen das Gehäuse gemessen.</p>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">GM-Funktionsarten (Nenn-Resonanzfrequenzen)</h3>
+      <table>
+        <tr><th>Typ</th><th>Frequenzen</th></tr>
+        <tr><td>Einfach-GM</td><td>500 Hz oder 1000 Hz oder 2000 Hz (ein Schwingkreis)</td></tr>
+        <tr><td>Doppel-GM</td><td>2000 Hz (Basisschwingkreis) + 1000 Hz (Zusatzschaltung), automatisch umschaltbar</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Spannungs- und Signaltoleranzen LZB-Geräte (Merkblätter/Messblätter)</h3>
+      <table>
+        <tr><th>Messgröße</th><th>Sollwert / Toleranz</th></tr>
+        <tr><td>Versorgungsspannung LZB-Schränke</td><td>230 V~ (85–264 V~) bzw. 60 V− (48–85 V−)</td></tr>
+        <tr><td>+5V I–IV Rechnerkanäle (LZB-E/A-Schrank)</td><td>± 0,25 V</td></tr>
+        <tr><td>Symmetrie Digitalsignal (0-/L-Signal-Längenunterschied)</td><td>≤ 20 %</td></tr>
+        <tr><td>Fernsteuergestell-Spannung</td><td>60 V− oder 230 V~ (Toleranzen siehe Messblatt V60/V61)</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">PZB-Schienenfußkabel — Anwendungsvorgaben (892.9207A02)</h3>
+      <table>
+        <tr><th>Punkt</th><th>Vorgabe</th></tr>
+        <tr><td>Kabeltyp</td><td>A-2YTF(L)2YV 1×4×0,75 mm²</td></tr>
+        <tr><td>Geltung</td><td>nur für Inbetriebnahmen ab 01.08.2000</td></tr>
+        <tr><td>Einsatzverbot</td><td>bei vorhandenem Kabeltrog direkt neben dem Gleis, oder bei planmäßigem Schienenaustausch-Turnus ≤ 2 Jahre → Verlegung in Trog/Erde stattdessen</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Reine Mess-/Prüfblätter (Formulare ohne Katalog-Eintrag)</h3>
+      <p class="hint">Diese Vordrucke sind reine Soll/Ist-Messformulare oder einfache Nachweisformulare (kein Wm/Meister-LST-Prüfpunkt-Katalog) und daher hier als Referenzliste statt im Merkblatt-Katalog:</p>
+      <table>
+        <tr><th>Vordruck</th><th>Titel</th></tr>
+        <tr><td>892.9307V01</td><td>Nachweis der Grobprüfung der Gleismagnete System ZU ZLB oder AU ZLB (quartalsweise)</td></tr>
+        <tr><td>892.9307V31</td><td>Prüfblatt der funktionsbestimmenden Maße (StreA, örtlicher Nachweis)</td></tr>
+        <tr><td>892.9307V32</td><td>Nachweisblatt Anordnungsfälle und Ausführungen (StreA im Anlagenbestand)</td></tr>
+        <tr><td>892.9307Z33/Z34</td><td>Zulässige Maßabweichungen StreA (Instandhaltung bzw. Neu-/Umbau)</td></tr>
+        <tr><td>892.9307Z35/Z36/Z37</td><td>Systemmaße, Bauteil-Benennung/Schmierstellen, Regel-/Sonderausführungen StreA</td></tr>
+        <tr><td>892.9307V52/V53</td><td>Messblätter LZB-Rechner GEI 6000 (Stromversorgung, Fehlerzähler)</td></tr>
+        <tr><td>892.9307V54–V57</td><td>Messblätter LZB-Übertragerschrank (Stromversorgung, Linienleiter-/RSTW-/NZE-Kanäle)</td></tr>
+        <tr><td>892.9307V58/V59</td><td>Messblätter LZB-Ein-/Ausgabeschrank (Stromversorgung)</td></tr>
+        <tr><td>892.9307V60/V61</td><td>Messblätter LZB-Fernsteuergestell</td></tr>
+        <tr><td>892.9307V62/V63</td><td>Messblätter LZB-Kurzschleifenspeisegerät / Anfangsgerät</td></tr>
+        <tr><td>892.9307V64/V65</td><td>Messblätter LZB-Verstärkerschrank (RSTW-/NZE-Kanäle, Linienleiterkanäle)</td></tr>
+        <tr><td>892.9307V66</td><td>Messblatt LZB-EA-Schrank</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <!-- KATALOG -->
+  <section id="katalog" class="view">
+    <h2>Merkblatt-Katalog — 892.9307 Anhang 7</h2>
+    <input id="mbSearch" type="text" placeholder="Suche nach Titel, Vordruck-Nr. oder Stichwort…" oninput="renderMbList()">
+    <div id="mbList" class="mb-list"></div>
+    <div id="mbDetail"></div>
+  </section>
+
+</main>
+
+<script>
+function toggleBranch(el){ el.parentElement.classList.toggle('open'); }
+function toggleStep(el){ el.classList.toggle('done'); }
+
+document.querySelectorAll('nav button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.view).classList.add('active');
+  });
+});
+
+const freqCols = ["28","29","30","alv"];
+const freqColsFull = {"28":"§28 (Mon.)","29":"§29 (Mon.)","30":"§30 (Mon.)","alv":"ALV/BezL (Mon.)"};
+
+const merkblaetter = [
+{
+  id:"A01", title:"PZB-Streckeneinrichtungen (Gleismagnet, GÜ, Schienenfußkabel)",
+  bemerkung:"Kernmerkblatt der PZB: Gleismagnet (GM), Geschwindigkeitsprüfeinrichtung (GPE/GÜ), PZB-Kontakte bei Formsignalen.",
+  abnahme:true,
+  items:[
+    {t:"Deckelschrauben Anschlusskammer lösen, Schraubengewinde am Gleismagnethalter/GM bzw. GSE/GSA schmieren", f:[12,12,12,"X"]},
+    {t:"Befestigungsteile für GM bzw. GSE/GSA und Gleismagnethalter nachziehen (bei Bedarf)", f:[6,6,6,null]},
+    {t:"Anschlusskammer innen säubern", f:[6,6,6,null]},
+    {t:"GPE: Schaltkasten innen reinigen, Scharniere fetten, Schlösser ölen", f:[24,24,24,null]},
+    {t:"GPE mit Akkustromversorgung: Akku fristgemäß gegen aufgeladenen Akku tauschen (nur Bauform GÜ 60/PZ 80)", f:[3,3,3,null]},
+    {t:"Richtiger Einbauort gemäß sicherungstechnischem Lageplan, richtige GM-Art eingebaut?", f:[null,null,null,"X"]},
+    {t:"Äußerer Zustand Kabel/Schienenfußklammern/-abzweige in Ordnung, alle Bauteile fest, Einbaugrenzmaße eingehalten?", f:[6,6,6,"X"]},
+    {t:"Anschlusskammer: Teile sauber/unbeschädigt, Klemmen richtig beschaltet und festgezogen, keine gebrochenen Litzen?", f:[6,6,6,"X"]},
+    {t:"Isolationswiderstand GM (mit Kabel): Abnahme/Umbau ≥10 MΩ, Inspektion ≥0,5 MΩ", f:[12,12,12,"X"]},
+    {t:"Messung mit Gleismagnetprüfgerät innerhalb zulässiger Wertebereiche?", f:[6,6,6,"X"]},
+    {t:"GM bei allen Signalbegriffen/Weichenlagen korrekt wirksam/unwirksam geschaltet (nach Ril 819.1310A01)?", f:[null,null,null,"X"]},
+    {t:"Schienenfußkabel liegt glatt am Schienenfuß, Klammern ordnungsgemäß befestigt, Abzweige/Schutzschlauch in Ordnung", f:[null,null,null,"X"]},
+    {t:"PZB-Kontakte bei Formsignalen: Kabelzuführung und -einführung in Ordnung?", f:[12,12,24,"X"]}
+  ]
+},
+{
+  id:"StreA", title:"Streckenanschlag (StreA) — System „Fahrsperre“ S-Bahn Berlin",
+  bemerkung:"Eigenständiges mechanisches System, referenziert Prüf-/Nachweis-/Zusatzblätter 892.9307V31-V37 (siehe Kennzahlen-Tab).",
+  abnahme:true,
+  items:[
+    {t:"Örtliche Nachweisführung im Prüfblatt der funktionsbestimmenden Maße vorhanden und aktuell (892.9307V31)?", f:[null,null,null,"X"]},
+    {t:"Bauform (Kurzbezeichnung aus Siemens-Zg-Nr.) korrekt in Kopfzeile des Prüfblatts eingetragen?", f:[null,null,null,"X"]},
+    {t:"Systemmaße gemäß Zeichnung geprüft (Einstell- und Prüfvorrichtung EPV-StreA nach Zg.-Nr. S 414.10.1)?", f:[null,null,null,"X"]},
+    {t:"Abstand Anschlagschiene zur Fahrkante innerhalb zulässiger Maßabweichung (spurweitenabhängig)?", f:[null,null,null,"X"]},
+    {t:"Bauteile und Schmierstellen gemäß Referenzblatt geprüft/geschmiert?", f:[12,12,12,null]},
+    {t:"Regel- oder Sonderausführung korrekt zugeordnet (Übersicht Regel-/Sonderausführungen)?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"ÜTR", title:"LZB-Übertragerschrank (ÜTR-Schrank)",
+  bemerkung:"Innenanlage: Linienleiterkanäle, RSTW-/NZE-Kanäle, Stromversorgung.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen: ÜTR-Schrankgehäuse und Baugruppenträger", f:[24,24,24,null]},
+    {t:"Planunterlagen vollständig und aktualisiert?", f:[null,null,null,"X"]},
+    {t:"Keine Beschädigungen erkennbar?", f:[12,12,12,"X"]},
+    {t:"Kabelbäume, Gestellverdrahtung, Systemkabel festsitzend und unbeschädigt?", f:[12,12,12,"X"]},
+    {t:"Sicherungshebel der Baugruppen eingerastet, richtige Sicherungen eingesetzt?", f:[12,12,12,"X"]},
+    {t:"Anzeigeelemente in Ordnung, Beschriftung der Baugruppen vorhanden?", f:[12,12,12,"X"]},
+    {t:"Messblatt (V54/V55) Stromversorgung ausgefüllt und bewertet?", f:[null,null,null,"X"]},
+    {t:"Messblatt (V56/V57) Linienleiterkanäle/RSTW-NZE-Kanäle ausgefüllt und bewertet?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"E/A", title:"LZB-Ein-/Ausgabeschrank (E/A-Schrank)",
+  bemerkung:"Schnittstelle LZB-Zentrale zu Stellwerkstechnik.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen: Schrankinnenraum und Baugruppenträger", f:[24,24,24,null]},
+    {t:"Planunterlagen vollständig und aktualisiert?", f:[null,null,null,"X"]},
+    {t:"Keine Beschädigungen erkennbar?", f:[12,12,12,"X"]},
+    {t:"Kabelbäume/Gestellverdrahtung/Systemkabel festsitzend und unbeschädigt?", f:[12,12,12,"X"]},
+    {t:"Versorgungsspannung 230 V~ (85–264 V~) bzw. 60 V− (48–85 V−) innerhalb Toleranz?", f:[12,12,12,"X"]},
+    {t:"+5V I–IV Rechnerkanäle (± 0,25 V) an vorgesehenen Prüfbuchsen gemessen (Messblatt)?", f:[12,12,12,"X"]},
+    {t:"Verdrahtung zwischen E/A-Schrank und Stellwerkstechnik in Ordnung und richtig bezeichnet?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"FSTL", title:"LZB-Fernsteuergestell",
+  bemerkung:"Fernwirkung zwischen LZB-Zentrale und Stellwerk.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen: Fernsteuergestell, Baugruppenträger, Anzeigeelemente, Tischfelder", f:[24,24,24,null]},
+    {t:"Planunterlagen vollständig und aktualisiert?", f:[null,null,null,"X"]},
+    {t:"Keine Beschädigungen erkennbar?", f:[12,12,12,"X"]},
+    {t:"Kabelbäume, Gestellverdrahtung, Kabel (Systemkabel, Klemmstellen) festsitzend und unbeschädigt?", f:[12,12,12,"X"]},
+    {t:"Verdrahtung zwischen Fernsteuergestell und Stellwerkstechnik in Ordnung und richtig bezeichnet?", f:[null,null,null,"X"]},
+    {t:"Trennleisten für DA-Anstoß korrekt (falls vorhanden)?", f:[12,12,12,"X"]},
+    {t:"Messblatt (V60/V61) je nach Sachnummer ausgefüllt und bewertet?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"Bed", title:"LZB-Bedieneinrichtung",
+  bemerkung:"Kommando-/Sendekanal-Prüfung mit Oszilloskop und Vielfachmessgerät.",
+  abnahme:true,
+  items:[
+    {t:"Versorgungsspannung 60 V− oder 230 V~ und stabilisierte Spannungen der Stromversorgung frei von Störspannungen (Oszilloskop-Messung)?", f:[6,6,6,"X"]},
+    {t:"Pegelmessung Kommandokanal/Sendekanal (Erfassung in Messblatt V60/V61, Vergleich mit Inbetriebnahmewerten)?", f:[6,6,6,"X"]},
+    {t:"Digitales Ausgangssignal unverzerrt (keine Aussetzer, keine Amplitudenmodulation durch Brummspannung)?", f:[6,6,6,"X"]},
+    {t:"Symmetrie richtig eingestellt (Längenunterschied 0-/L-Signal ≤ 20 %)?", f:[6,6,6,"X"]}
+  ]
+},
+{
+  id:"KFS", title:"LZB-Kurzschleifenfernspeisegerät (KFS) und Linienleiter",
+  bemerkung:"Außenanlage: speist den Linienleiter über Kurzschleifen.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen: Schrankinnenraum, Dichtungen, Sicherungselemente, Bezeichnungs-/Warnschilder, Kabelleisten, Endverschlüsse", f:[12,12,12,null]},
+    {t:"Reinigen LZB-Bereichs- und Blockkennzeichen", f:[6,6,12,null]},
+    {t:"Ölen der Türschlösser und Scharniere", f:[12,12,12,null]},
+    {t:"Aufwuchs am Standort beseitigen (bei Bedarf)", f:[null,null,null,null]},
+    {t:"Planunterlagen vollständig, keine Beschädigungen, Beschriftung vorhanden?", f:[12,12,12,"X"]},
+    {t:"Messblatt (V62) für KFS ausgefüllt und bewertet?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A-Gerät", title:"LZB-Anfangsgerät (A-Gerät/VE-Gerät)",
+  bemerkung:"Streckenanfang der LZB-Informationsübertragung.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen: Schrankinnenraum, Dichtungen, Sicherungselemente, Bezeichnungs-/Warnschilder, Kabelleisten, Endverschlüsse", f:[12,12,12,null]},
+    {t:"Ölen der Türschlösser und Scharniere", f:[12,12,12,null]},
+    {t:"Aufwuchs beseitigen (bei Bedarf)", f:[null,null,null,null]},
+    {t:"Planunterlagen vollständig und aktualisiert?", f:[null,null,null,"X"]},
+    {t:"Keine Beschädigungen erkennbar?", f:[6,6,6,"X"]},
+    {t:"Schrank steht fest und senkrecht, Standort frei von Aufwuchs?", f:[12,12,12,"X"]},
+    {t:"Messblatt (V63) für A-Gerät ausgefüllt und bewertet?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"Verst", title:"LZB-Verstärkerschrank",
+  bemerkung:"Signalverstärkung entlang der Strecke.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen: Schrankinnenraum, Dichtungen, Sicherungselemente, Bezeichnungs-/Warnschilder, Kabelleisten, Endverschlüsse", f:[12,12,12,null]},
+    {t:"Ölen der Türschlösser und Scharniere, Aufwuchs beseitigen", f:[12,12,12,null]},
+    {t:"Planunterlagen vollständig, keine Beschädigungen?", f:[12,12,12,"X"]},
+    {t:"Messblatt (V64/V65) RSTW-/NZE-Kanäle bzw. Linienleiterkanäle ausgefüllt und bewertet?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"InfoEF", title:"LZB-Informationsübertragung (Einzelfrequenz-Übertragung)",
+  bemerkung:"Systemvariante 1 der LZB-Streckenübertragung.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen: Gruppengehäuse, Baugruppen sowie Anzeigeelemente", f:[24,24,24,null]},
+    {t:"Planunterlagen vollständig und aktualisiert?", f:[null,null,null,"X"]},
+    {t:"Belegungspläne (Beilauf-, Strecken-Fm-Kabel) der Aderpaare vollständig und aktualisiert?", f:[null,null,null,"X"]},
+    {t:"Gruppengehäuse sauber und unbeschädigt?", f:[24,24,24,"X"]}
+  ]
+},
+{
+  id:"InfoTF", title:"LZB-Informationsübertragung (Trägerfrequenz-System)",
+  bemerkung:"Systemvariante 2 der LZB-Streckenübertragung.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen: Gestell und Einsätze", f:[24,24,24,null]},
+    {t:"Gestelle und Einsätze unbeschädigt und richtig beschriftet?", f:[12,12,12,"X"]},
+    {t:"Messwerterfassung Trägerfrequenz-Pegel durchgeführt und bewertet?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"GEI6000", title:"LZB-Rechner GEI 6000, GEI 6000-2 und GEI 6000-3",
+  bemerkung:"Zentrale Recheneinheit der LZB-Innenanlage.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen: Rechnergehäuse innen/außen, Verkabelung, Aufnahmerahmen, Anzeigeelemente, Staubfilter BGT „Lüfter“ (alle 3 Rechner)", f:[12,12,12,null]},
+    {t:"Reinigen der Bauplatten einschl. Anschlussleiste", f:[24,24,24,null]},
+    {t:"Planunterlagen vollständig und aktualisiert?", f:[null,null,null,"X"]},
+    {t:"Messblatt (V52) Stromversorgung ausgefüllt und bewertet?", f:[null,null,null,"X"]},
+    {t:"Messblatt (V53) Fehlerzähler STW-/NZE-Kanäle ausgefüllt und bewertet?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"DAG", title:"LZB-Datenaufzeichnungsgerät (LZB-DAG bzw. DE/TELAG)",
+  bemerkung:"Datenerfassungsanlage bzw. Telegrammaufzeichnungsgerät.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen: Tastatur, Bildschirm (nach Bedarf)", f:[null,null,null,null]},
+    {t:"Reinigen/Tausch Lüfterfiltermatte (nach Bedarf)", f:[null,null,null,null]},
+    {t:"Bildschirm, Tastatur (bei DAG auch Maus) und Drucker sauber und unbeschädigt?", f:[12,12,12,"X"]}
+  ]
+},
+{
+  id:"Wartungsplatz", title:"LZB-Wartungsplatz",
+  bemerkung:"Arbeitsplatz zur Diagnose/Wartung der LZB-Anlage.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen: Schrankinnenraum (Unterbau des Tisches)", f:[12,12,12,null]},
+    {t:"Reinigen: Bildschirm, Tastatur, Drucker (nach Bedarf)", f:[null,null,null,null]},
+    {t:"Bildschirme, Tastaturen und Drucker sauber und unbeschädigt?", f:[12,12,12,"X"]}
+  ]
+},
+{
+  id:"PTS", title:"LZB-Potentialtrennschrank",
+  bemerkung:"Galvanische Trennung zwischen Streckenabschnitten.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen: Schrankinnenraum, Dichtungen, Sicherungselemente, Bezeichnungs-/Warnschilder, Kabelleisten, Endverschlüsse", f:[12,12,12,null]},
+    {t:"Ölen der Türschlösser und Scharniere, Aufwuchs beseitigen (bei Bedarf)", f:[12,12,12,null]},
+    {t:"Planunterlagen vollständig, keine Beschädigungen erkennbar?", f:[12,12,12,"X"]}
+  ]
+}
+];
+
+function renderMbList(){
+  const q = document.getElementById('mbSearch').value.toLowerCase();
+  const list = document.getElementById('mbList');
+  list.innerHTML = '';
+  merkblaetter.filter(m => (m.id+m.title+m.bemerkung).toLowerCase().includes(q)).forEach(m=>{
+    const div = document.createElement('div');
+    div.className = 'mb-item';
+    div.innerHTML = '<div class="mid">892.9307'+m.id+'</div><div class="mtitle">'+m.title+'</div>';
+    div.onclick = ()=>renderMbDetail(m);
+    list.appendChild(div);
+  });
+}
+
+function renderMbDetail(m){
+  let html = '<div class="mb-detail"><button class="close-detail" onclick="document.getElementById(\'mbDetail\').innerHTML=\'\'">✕</button>';
+  html += '<h3 style="margin-top:0;">892.9307'+m.id+' — '+m.title+'</h3>';
+  html += '<p class="hint">'+m.bemerkung+'</p>';
+  html += '<table><tr><th>Lfd.</th><th>Tätigkeit</th>';
+  freqCols.forEach(c=>html += '<th>'+freqColsFull[c]+'</th>');
+  html += '<th class="mb-mark">Abn./Umb.</th></tr>';
+  m.items.forEach((it,idx)=>{
+    html += '<tr><td>'+(idx+1)+'</td><td>'+it.t+'</td>';
+    it.f.forEach(v=>html += '<td style="text-align:center;">'+(v===null?'–':v)+'</td>');
+    html += '<td class="mb-mark'+(it.f[3]==="X"?' on':'')+'">'+(it.f[3]==="X"?'✓':'–')+'</td></tr>';
+  });
+  html += '</table></div>';
+  document.getElementById('mbDetail').innerHTML = html;
+}
+
+renderMbList();
+</script>
+
+</body>
+</html>

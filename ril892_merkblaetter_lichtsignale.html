@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Ril 892 – Lichtsignale</title>
+<style>
+  :root{
+    --bg:#0f1720; --panel:#182432; --panel2:#1f2e40;
+    --accent:#e2001a; --accent2:#ff6b6b; --text:#e8edf3; --muted:#9fb0c3;
+    --ok:#2ecc71; --warn:#f4b400; --line:#33465c;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);}
+  header{background:linear-gradient(135deg,#1a2636,#0f1720);padding:20px 28px;border-bottom:3px solid var(--accent);}
+  header a.back{color:var(--accent2);font-size:12px;text-decoration:none;}
+  header h1{margin:6px 0 0;font-size:22px;}
+  header p{margin:4px 0 0;color:var(--muted);font-size:13px;}
+  nav{display:flex;gap:6px;flex-wrap:wrap;background:var(--panel);padding:10px 28px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10;}
+  nav button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer;}
+  nav button.active{background:var(--accent);border-color:var(--accent);}
+  main{padding:22px 28px 60px;max-width:1100px;margin:0 auto;}
+  .view{display:none;}
+  .view.active{display:block;}
+  h2{border-left:4px solid var(--accent);padding-left:10px;}
+  h3{color:var(--accent2);font-size:15px;margin-top:26px;}
+  .hint{color:var(--muted);font-size:13px;}
+  /* Mindmap */
+  .branch{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:10px;overflow:hidden;}
+  .branch-head{padding:12px 16px;cursor:pointer;font-weight:600;display:flex;justify-content:space-between;align-items:center;}
+  .branch-head:hover{background:var(--panel2);}
+  .branch-body{display:none;padding:0 16px 14px;color:var(--muted);font-size:13.5px;line-height:1.6;}
+  .branch.open .branch-body{display:block;}
+  .branch.open .arrow{transform:rotate(90deg);}
+  .arrow{transition:transform .15s;color:var(--accent);}
+  .branch-body ul{margin:6px 0;padding-left:18px;}
+  .branch-body li{margin-bottom:4px;}
+  .tag{display:inline-block;background:var(--panel2);color:var(--accent2);font-size:11px;padding:1px 7px;border-radius:8px;margin-right:5px;}
+  /* Checkliste */
+  .step{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:10px 14px;margin-bottom:8px;cursor:pointer;font-size:13.5px;}
+  .step.done{border-left-color:var(--ok);opacity:.6;text-decoration:line-through;}
+  .step b{color:var(--accent2);text-decoration:none;display:inline;}
+  .step.done b{color:var(--ok);}
+  .steps-group{margin-top:18px;}
+  /* Kennzahlen tables */
+  table{width:100%;border-collapse:collapse;margin:10px 0 20px;font-size:13px;}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;}
+  th{background:var(--panel2);color:var(--accent2);}
+  tr:nth-child(even){background:#151f2b;}
+  .kbox{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin-bottom:18px;}
+  /* Merkblatt-Katalog */
+  #mbSearch{width:100%;padding:10px 14px;font-size:14px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);margin-bottom:14px;}
+  .mb-list{display:grid;gap:8px;margin-bottom:20px;}
+  .mb-item{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer;}
+  .mb-item:hover{border-color:var(--accent);}
+  .mb-item .mid{color:var(--accent2);font-size:11px;}
+  .mb-item .mtitle{font-weight:600;font-size:14px;}
+  .mb-detail{background:var(--panel);border:1px solid var(--accent);border-radius:10px;padding:16px 20px;}
+  .mb-mark{text-align:center;width:70px;}
+  .mb-mark.on{color:var(--ok);font-weight:700;}
+  .close-detail{float:right;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:4px 10px;cursor:pointer;}
+</style>
+</head>
+<body>
+<div id="pwGate" style="position:fixed;inset:0;background:#0f1720;color:#e8edf3;display:flex;align-items:center;justify-content:center;z-index:99999;font-family:'Segoe UI',Arial,sans-serif;">
+  <div style="background:#182432;border:1px solid #33465c;border-radius:12px;padding:28px 32px;max-width:320px;width:90%;text-align:center;">
+    <h2 style="margin:0 0 14px;font-size:17px;">Zugang geschützt</h2>
+    <input id="pwInput" type="password" placeholder="Passwort" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid #33465c;background:#1f2e40;color:#e8edf3;font-size:14px;margin-bottom:10px;box-sizing:border-box;" onkeydown="if(event.key==='Enter')checkPw()">
+    <button onclick="checkPw()" style="width:100%;padding:10px;border-radius:8px;border:none;background:#e2001a;color:#fff;font-size:14px;cursor:pointer;">Öffnen</button>
+    <p id="pwError" style="color:#ff6b6b;font-size:12px;margin:10px 0 0;display:none;">Falsches Passwort.</p>
+  </div>
+</div>
+<script>
+(function(){
+  var ok = localStorage.getItem('ril892auth') === 'ok';
+  if(ok){
+    var g=document.getElementById('pwGate');
+    if(g) g.style.display='none';
+  }
+  window.checkPw = function(){
+    var v = document.getElementById('pwInput').value;
+    if(v === '1234'){
+      localStorage.setItem('ril892auth','ok');
+      document.getElementById('pwGate').style.display='none';
+    } else {
+      document.getElementById('pwError').style.display='block';
+    }
+  };
+})();
+</script>
+
+
+<header>
+  <a class="back" href="ril892_zentrum.html">← Zurück zum Hub</a>
+  <h1>Ril 892 — Lichtsignale</h1>
+  <p>892.9104 Grundsätze Lichtsignale · 892.9204 Arbeitsinformationen (Anlage 50–52, ehem. DR) · 892.9304 Anhang 4 Merk-/Messblätter (inkl. stellwerksspezifischer Hinweise zur Abnahme-/Umbauprüfung SpDrL60/S60, McL84).</p>
+</header>
+
+<nav>
+  <button class="active" data-view="mindmap">Mindmap Grundsätze &amp; Technik</button>
+  <button data-view="checkliste">Checkliste: Abnahme-/Umbauprüfung</button>
+  <button data-view="kennzahlen">Kennzahlen &amp; Grenzwerte</button>
+  <button data-view="katalog">Merkblätter (892.9304)</button>
+</nav>
+
+<main>
+
+  <!-- MINDMAP -->
+  <section id="mindmap" class="view active">
+    <h2>Mindmap — Grundsätze (892.9104) &amp; Merkblatt-Familie (892.9304 Anhang 4)</h2>
+    <p class="hint">Klick auf einen Ast zum Auf-/Zuklappen. Lichtsignale übermitteln optisch Halt-/Fahrt-/Geschwindigkeitsaufträge und steuern zusätzlich die Zugbeeinflussungseinrichtung.</p>
+
+    <div class="branch open">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>1. Allgemeines (§1–2) — Geltungsbereich, Aufgabe, Bauform</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>Geltungsbereich:</b> Hauptsignale, Vorsignale, Vorsignalwiederholer, Sperrsignale, Zusatzsignale der Stellwerke. Signale der BÜ-Sicherungseinrichtungen (Überwachungs-/Straßensignale) siehe Ril 892.9115.</li>
+          <li><b>Aufgabe:</b> Optische Übermittlung von Halt-, Fahrt- und Geschwindigkeitsaufträgen sowie Zusatzinformationen an Triebfahrzeugführer und Zugaufsicht; steuern zusätzlich die Zugbeeinflussungseinrichtung.</li>
+          <li><b>Bauform/Signalbauteile:</b> je nach Bauform unterschiedlich, Details siehe Regelzeichnungen.</li>
+          <li><b>Einbauort und Dokumentation:</b> Standort durch Planer LST festgelegt, im Signallageplan eingetragen, ergänzt durch Signaltabelle mit Ausstattungsangaben je Signal.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>2. Montage (§3) — Baugruben, Fundamente, Kabel, Erdung</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>Baugruben/Fundamente:</b> Längsachse parallel zur Visierlinie; nur zugelassene Fundamente nach Regelzeichnung; vor dem Einbetten mit Bitumen beschichten.</li>
+          <li><b>Lichtraumprofil:</b> sofort nach Aufstellen prüfen; bei Personengefährdung gelb-schwarze Gefahrenkennzeichnung nach GUV-V A8 §12 anbringen und OE Planung informieren.</li>
+          <li><b>Abstand zu Oberleitungsanlagen:</b> mind. 600 mm zu spannungsführenden Teilen (Speiseleitungen, Querseile, Abspannseile) und Stromabnehmern, auch beim Ausschwingen durch Wind.</li>
+          <li><b>Erden:</b> Signale und Schalthäuser an elektrifizierten Strecken unmittelbar nach Einbau erden; Erdungsscheibe des Schaltkastens mit Erdschiene verbinden.</li>
+          <li><b>Steigkabel:</b> Verlegetiefe mind. 1,0 m, bewehrtes Kabel bei getrennter Schaltkasten-Aufstellung, 20–30 cm über Kabelstrecke Trassenwarnband; Ausnahme Stellwerksbauformen El L/El S mit KS-Signalen (kein besonderer Kabelschutz nötig).</li>
+          <li><b>Stellentfernung:</b> primäre Stellentfernung „A" (Stellwerk–Kastensignal), sekundäre Stellentfernung „B" (Schaltkasten–Signalschirm) — übersteigt B 10 m, vermindert sich A stark; Erhöhung nur mit Zustimmung des zuständigen Planers.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>3. Optik &amp; Ausrichten (§3) — Streuscheiben, Ausrichtpunkt, Lampenströme</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>Optik:</b> außer bei Streu-, Abschluss- und Farbgläsern keine im Laternengehäuse justierten/arretierten Teile verändern.</li>
+          <li><b>Streuscheiben:</b> passen die Lichtverteilung dem Fahrweg an; hohe/niedrige Lichtsperrsignale (Ls) haben unterschiedliche Streuscheiben — Signalkörper nie tauschen.</li>
+          <li><b>Ausrichten:</b> mit Ausrichttafel auf den in der Signaltabelle angegebenen Ausrichtpunkt; siehe Kennzahlen-Tab für die vollständige Ausrichtpunkt-Tabelle nach Signaltyp.</li>
+          <li><b>Beobachteraugenhöhe h:</b> 1,40 m für hohe Lichtsperrsignale; 3,20 m für Haupt-/Vorsignale und niedrige Lichtsperrsignale.</li>
+          <li><b>Lampenströme:</b> mit Prüfgerät für Lampenstromkreise einstellen (Ausrichttafel/Fernrohr, Einstell- und Prüfgerät); bei anderen Anlagen mit Messgerät.</li>
+          <li><b>Signalsicht:</b> vor Inbetriebnahme Erkennbarkeit des Signalbildes vom Ausrichtpunkt bis zum Signalstandort prüfen; andere Lichtquellen (Leuchtreklame, Bahnsteigbeleuchtung) dürfen das Signalbild nicht überstrahlen.</li>
+          <li><b>Signalphantome:</b> Zs1/Zs7 sind phantomgefährdet in ca. 60°-Bereich beiderseits der Ost/West-Achse bei direkter Sonneneinstrahlung — niedrigste Lichtpunkthöhe und geringste Erkennweite wählen.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>4. Instandhaltung (§4) — Wartung, Prüfgeräte, Instandsetzung</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li>Wartung und Inspektion nach den Merkblättern (892.9304) durchführen; gemessene Werte auf Messblättern erfassen.</li>
+          <li><b>Prüfgeräte:</b> nur Ausrichttafel/Fernrohr sowie Einstell- und Prüfgerät für Lampenstromkreise verwenden (Beschreibung siehe Ril 892.9229 und Ril 892.9204).</li>
+          <li><b>Dezentrale Instandsetzung:</b> Austausch von Signaleinsätzen, Trafos, Widerständen, Optiken, Signalglühlampen; Auswechseln von Streu-/Abschluss-/Farbgläsern, Kabeln, Rangierungen; Nachziehen von Schrauben; Ausbessern der Beschichtung.</li>
+          <li><b>Zentrale Instandsetzung:</b> optische Einrichtungen mit Justierungseinfluss sowie Relaisbaugruppen und Signaleinsätze.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>5. Merkblatt-Familie 892.9304 Anhang 4 — Übersicht</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>V01</b> — Merkblatt für Lichtsignale (Basis-/Hauptmerkblatt, 136 Prüfpunkte inkl. Beiblatt Leitungsweg-Prüfung Ersatz-/Vorsichtsignal).</li>
+          <li><b>A10</b> — Merkblatt LED-Signal für ZSB 2000 (LED-Matrixanzeiger, Nutzungsdauerkontrolle).</li>
+          <li><b>A20</b> — Merkblatt Lichtsignale der ehemaligen DR (60 V- bzw. 180 V-Ws-Signalschaltung).</li>
+          <li><b>A30</b> — Weichensignal EOW Siemens, Bauformen MSR32 und Switchguard DPC.</li>
+          <li><b>A31</b> — Weichensignal EOW Pintsch GmbH (Tiefenbach) mit LED-Signalgebern (reinweiß).</li>
+          <li><b>A32</b> — Weichensignale EOW BBR MAX-WN1-2 (EOW) und MAX-WN3-4-5-6 (EODKW).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>6. Stellwerksspezifische Störungsbeseitigung (SpDrL60/S60, McL84)</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <p><b>Hinweise zur Abnahme-/Umbauprüfung und Störungsbeseitigung</b> — eigene, sehr umfangreiche Referenzdokumente je Stellwerksbauform, gegliedert nach Signaltyp (Hauptsignal mit Ersatzsignal, Haupt-/Sperrsignal, Vorsignal alleinstehend/am Mast, Schutzsignale, Zusatzanzeiger) mit Sollwert-Schaltbildtabellen für Lampenstromkreise und Relaisstellungen. Wegen des rein stellwerksinternen Schaltungscharakters hier nur als Referenz geführt, nicht vollständig transkribiert (Sparsamer Modus).</p>
+        <ul>
+          <li><b>SpDrL60 Stw</b> — Seiten 4101–4143 (Anhang 4, alte Nummerierung 1–8).</li>
+          <li><b>SpDrS60 Stw</b> — Seiten 4201–4245 (alte Nummerierung 21–28).</li>
+          <li><b>McL84 Stw</b> — Seiten 4301–4321 (alte Nummerierung 41–46).</li>
+          <li><b>Allgemeine Prüfgrundsätze (gelten für alle drei):</b> Prüfungsbedingungen erfüllt, wenn Sollwerte eingehalten und Fragen mit "ja" beantwortet; Lampenströme in angegebener Reihenfolge mit Lampenstromkreisprüfgerät einstellen; Netzspannung während Einstellvorgang 220 V ± 20 %, sonst auf Netzersatzbetrieb umschalten; Primärstellentfernung bei Schleifenwiderstand ≥ 2400 Ω durch Abgleichwiderstand anpassen.</li>
+          <li><b>Legende der Schaltbildtabellen:</b> „&lt;&gt;" = Lampe blinkt, „dkl" = Lampe dunkel, „↑" = Relais angezogen, „↓" = Relais abgefallen.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>7. Lichtsignale der ehemaligen DR — Arbeitsinformationen (892.9204 Anlage 50–52)</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>Anlage 50 — Auswechseln der Signallampen:</b> bei 60-V-Signalschaltung Auswechselturnus 6 Monate, rollierend je Laternenfarbe (z.B. Gelb→Grün-Wechsel bei Vorsignalen); Ersatzrot-Laterne 1× jährlich neue Lampe.</li>
+          <li><b>Anlage 51 — Einbauanweisung für Lichtsignale.</b></li>
+          <li><b>Anlage 52 — Ausrichten der Lichtsignale</b> (Sonderregelungen Hl-Signale ehem. DR).</li>
+          <li>Für übrige, nicht ausdrücklich genannte Signale (z.B. 180-V-Ws-Signalschaltung, Lichtabdrücksignale, Rangierfahrtsignale, Zusatzsignale, Lichtstreifen) sind die Tauschfristen der Lampen von der Instandhaltung frei wählbar.</li>
+        </ul>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- CHECKLISTE -->
+  <section id="checkliste" class="view">
+    <h2>Checkliste — Lichtsignal: Abnahme-/Umbauprüfung (Kernschritte, nach 892.9304V01)</h2>
+    <p class="hint">Auszug der wichtigsten Prüfpunkte aus dem Haupt-Merkblatt für Lichtsignale. Klick auf einen Schritt zum Abhaken.</p>
+
+    <div class="steps-group">
+      <h3>Allgemeines &amp; Signalsicht</h3>
+      <div class="step" onclick="toggleStep(this)"><b>1.</b> Stimmt der Signalstandort mit dem Lageplan überein und ist das Signal wie in den Planunterlagen angegeben bestückt?</div>
+      <div class="step" onclick="toggleStep(this)"><b>2.</b> Ist die in der Signaltabelle angegebene obere Lichtpunkthöhe über SO eingehalten und das Signal profilfrei aufgestellt?</div>
+      <div class="step" onclick="toggleStep(this)"><b>3.</b> Sind die Lampenstromkreise auf die geforderten Werte eingestellt (bei Bedarf: Störung, Umbau)?</div>
+      <div class="step" onclick="toggleStep(this)"><b>4.</b> Ist die Signalsicht in Ordnung, sind die Signalbilder zweifelsfrei erkennbar (Signalschaufahrt, besonders kritisch: Überschneidungen in Bögen und Hp2)?</div>
+      <div class="step" onclick="toggleStep(this)"><b>5.</b> Überstrahlen andere Lichtquellen (z.B. Leuchtreklame) das Signalbild nicht bzw. täuschen kein anderes Signalbild vor?</div>
+      <div class="step" onclick="toggleStep(this)"><b>6.</b> Ist der Abstand von mind. 100 m (offene Streckentrennung) bzw. 50 m (geschlossene Streckentrennung/Streckentrenner) zum ersten Oberleitungsmast mit Doppelausleger eingehalten?</div>
+    </div>
+
+    <div class="steps-group">
+      <h3>Betonfuß, Mast, Signalschirm</h3>
+      <div class="step" onclick="toggleStep(this)"><b>7.</b> Ist der Betonfuß/das Fundament nach Rz und Lageplan eingebaut, innen mit Sand/Kies verfüllt, Ankerschrauben vergossen?</div>
+      <div class="step" onclick="toggleStep(this)"><b>8.</b> Steht der Signalmast lotrecht, ist er fest montiert und geerdet?</div>
+      <div class="step" onclick="toggleStep(this)"><b>9.</b> Ist bei Abstand &lt; 1500 mm zwischen Signalpodest und spannungsführenden Oberleitungsteilen ein Schutzgitter mit max. 30 mm Maschenweite und Mindestabstand 600 mm angebracht?</div>
+      <div class="step" onclick="toggleStep(this)"><b>10.</b> Ist der Signalschirm unbeschädigt, fest montiert, Signalschuten vorhanden?</div>
+    </div>
+
+    <div class="steps-group">
+      <h3>Laterne, Kabel, Schaltkasten</h3>
+      <div class="step" onclick="toggleStep(this)"><b>11.</b> Sind die Signallaternen auf den vorgeschriebenen Ausrichtpunkt eingestellt, Streuscheiben/Farbscheiben richtig eingebaut und die vorgeschriebenen Lampen eingesetzt?</div>
+      <div class="step" onclick="toggleStep(this)"><b>12.</b> Ist das Steigkabel richtig verlegt, befestigt und unbeschädigt; beträgt die sekundäre Stellentfernung ≤ 10 m?</div>
+      <div class="step" onclick="toggleStep(this)"><b>13.</b> Ersatz-/Vorsichtsignalleitungen auf Fremd-/Störspannungseinfall (Soll 0 V~) und Isolationswiderstand (Soll ≥ 250 kΩ) geprüft (außer ab SpDr60/ZbS65/SbL60, dort automatisch überprüft)?</div>
+      <div class="step" onclick="toggleStep(this)"><b>14.</b> Ist der Signalschaltkasten fest montiert, unbeschädigt, alle Klemmschrauben fest angezogen und das richtige Schaltbild vorhanden?</div>
+      <div class="step" onclick="toggleStep(this)"><b>15.</b> Ergebnis im Abnahmeprüfbuch für Signalanlagen festgehalten?</div>
+    </div>
+  </section>
+
+  <!-- KENNZAHLEN -->
+  <section id="kennzahlen" class="view">
+    <h2>Kennzahlen &amp; Grenzwerte</h2>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Legende Merkblatt-Katalog</h3>
+      <table>
+        <tr><th>Spalte</th><th>Bedeutung</th></tr>
+        <tr><td>§28 / §29 / §30</td><td>Instandhaltungsfrist (Monate) je Arbeitsverantwortlichem — Absatz-Nr. nach Ril 892.0103 (in manchen Merkblättern als „Meister LST | BezL" bezeichnet, gleiche Spaltenposition)</td></tr>
+        <tr><td>ALV</td><td>Frist bei "Arbeiten lassen vor Ort" (Absatz 40)</td></tr>
+        <tr><td>Abn./Umb.</td><td>Abnahme- bzw. Umbauprüfung (einmalig nach Montage/Instandsetzung)</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Ausrichtpunkt-Tabelle (Grundsätze §16, Ril 301)</h3>
+      <table>
+        <tr><th>Signaltyp</th><th>Ausrichtpunkt</th></tr>
+        <tr><td>Hauptsignale</td><td>500 m bei V &gt; 120 km/h; mind. 400 m bei V ≤ 120 km/h; mind. 300 m bei V ≤ 100 km/h</td></tr>
+        <tr><td>niedrige Hauptsignale</td><td>200 m, mindestens 100 m</td></tr>
+        <tr><td>Vorsignale</td><td>300 m bei V &gt; 120 km/h; 250 m bei V ≤ 120 km/h; 200 m bei V ≤ 100 km/h; bei älteren Anlagen 250 m, mind. 150 m</td></tr>
+        <tr><td>niedrige Vorsignale</td><td>200 m</td></tr>
+        <tr><td>Vorsignalwiederholer</td><td>nach Örtlichkeit</td></tr>
+        <tr><td>Zugdeckungssignale</td><td>200 m, mindestens 50 m</td></tr>
+        <tr><td>hohe Sperrsignale</td><td>200 m, mindestens 50 m</td></tr>
+        <tr><td>niedrige Sperrsignale</td><td>100 m, mindestens 20 m</td></tr>
+        <tr><td>Zusatzsignale (Zs 2, 3, 6, 13)</td><td>200 m, mindestens 100 m</td></tr>
+        <tr><td>Zusatzsignale (Zs 1, Zs 7)</td><td>150 m, mindestens 50 m</td></tr>
+      </table>
+      <p class="hint">Beobachteraugenhöhe h: 1,40 m für hohe Lichtsperrsignale; 3,20 m für Haupt-/Vorsignale und niedrige Lichtsperrsignale. Abweichende Regelungen für Zs1/Ra 12 im Bereich der ehemaligen DR: Ril 892.9204.</p>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Montage-Grenzwerte &amp; Abstände</h3>
+      <table>
+        <tr><th>Größe</th><th>Wert</th></tr>
+        <tr><td>Abstand zu spannungsführenden Oberleitungsteilen/Stromabnehmern</td><td>≥ 600 mm (auch beim Ausschwingen durch Wind)</td></tr>
+        <tr><td>Schutzgitter-Maschenweite bei Podestabstand &lt; 1500 mm</td><td>max. 30 mm</td></tr>
+        <tr><td>Mindestabstand des Schutzgitters</td><td>600 mm</td></tr>
+        <tr><td>Steigkabel-Verlegetiefe</td><td>mind. 1,0 m</td></tr>
+        <tr><td>Trassenwarnband über Kabelstrecke</td><td>20–30 cm über der Strecke</td></tr>
+        <tr><td>Sekundäre Stellentfernung „B" (Schaltkasten–Signalschirm)</td><td>≤ 10 m (bei Überschreitung vermindert sich primäre Stellentfernung „A" stark)</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Elektrische Werte Lampenstromkreise / Leitungsprüfung</h3>
+      <table>
+        <tr><th>Größe</th><th>Wert</th></tr>
+        <tr><td>Fremd-/Störspannung Ersatz-/Vorsichtsignalleitung (Soll)</td><td>0 V~</td></tr>
+        <tr><td>Isolationswiderstand Ersatz-/Vorsichtsignalleitung (Soll)</td><td>≥ 250 kΩ (Messspannung 100–500 V DC)</td></tr>
+        <tr><td>Störungskriterium</td><td>Isolationswiderstand &lt; 250 kΩ oder Spannung &gt; 0 V mit Dauerstrom &gt; 10 mA → Signal als „gestört" betrachten</td></tr>
+        <tr><td>Ausgangsspannung AC/DC- bzw. DC/DC-Wandler (60-V-Signalschaltung, ehem. DR)</td><td>60 V ± 1 %</td></tr>
+        <tr><td>Signalschaltung ehemalige DR — Varianten</td><td>60-V-Signalschaltung und 180-V-Ws-Signalschaltung (je eigenes Merk-/Messblatt 892.9304.20)</td></tr>
+        <tr><td>Netzspannung beim Einstellen der Lampenströme (SpDrL60/S60, McL84)</td><td>220 V ± 20 %, sonst Netzersatzbetrieb</td></tr>
+        <tr><td>Schleifenwiderstand-Schwelle für Abgleichwiderstand (Primärstellentfernung)</td><td>≥ 2400 Ω</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Lampen-/Bauteil-Wechselintervalle</h3>
+      <table>
+        <tr><th>Bauteil</th><th>Intervall</th></tr>
+        <tr><td>Signallampen, 60-V-Signalschaltung ehem. DR</td><td>6 Monate (rollierend je Laternenfarbe)</td></tr>
+        <tr><td>Ersatzrot-Laterne ehem. DR</td><td>1× jährlich</td></tr>
+        <tr><td>LED-Signalgeber SIGLED 15-15 ws/bl (Switchguard DPC)</td><td>180 Monate</td></tr>
+        <tr><td>LED-Platinen Weichensignal EOW BBR (Art. ZE10151)</td><td>10 Jahre (Austausch nach zulässiger Nutzungsdauer)</td></tr>
+        <tr><td>Signalgeber-Austausch EOW Pintsch bei Ausfall</td><td>≥ 4 von 60 LED-Strängen (1 Strang = 2 LEDs) ausgefallen</td></tr>
+        <tr><td>Signalgeber-Austausch EOW BBR bei Ausfall</td><td>bereits 1 LED ausgefallen</td></tr>
+        <tr><td>Stahlerdfuß mit Flansch, Kontrollbeginn Rostfreiheit (LED ZSB 2000)</td><td>ab 15 Jahre nach Einbau</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Reine Messblätter (Formulare ohne Katalog-Eintrag)</h3>
+      <p class="hint">Diese Vordrucke sind reine Soll/Ist-Messformulare (kein Prüfpunkt-Katalog) und daher hier als Referenzliste statt im Merkblatt-Katalog:</p>
+      <table>
+        <tr><th>Vordruck</th><th>Titel</th></tr>
+        <tr><td>892.9304.20 (Seite 4205)</td><td>Merk- und Messblatt für Lichtsignale mit 180-V-Ws-Signalschaltung</td></tr>
+        <tr><td>892.9304.20 (Seite 4206)</td><td>Merk- und Messblatt für Lichtsignale mit 60-V-Signalschaltung</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <!-- KATALOG -->
+  <section id="katalog" class="view">
+    <h2>Merkblatt-Katalog — 892.9304 Anhang 4</h2>
+    <input id="mbSearch" type="text" placeholder="Suche nach Titel, Vordruck-Nr. oder Stichwort…" oninput="renderMbList()">
+    <div id="mbList" class="mb-list"></div>
+    <div id="mbDetail"></div>
+  </section>
+
+</main>
+
+<script>
+function toggleBranch(el){ el.parentElement.classList.toggle('open'); }
+function toggleStep(el){ el.classList.toggle('done'); }
+
+document.querySelectorAll('nav button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.view).classList.add('active');
+  });
+});
+
+const freqCols = ["28","29","30","alv"];
+const freqColsFull = {"28":"§28 (Mon.)","29":"§29 (Mon.)","30":"§30 (Mon.)","alv":"ALV (Mon.)"};
+
+const merkblaetter = [
+{
+  id:"V01", title:"Merkblatt für Lichtsignale",
+  bemerkung:"Basis-/Hauptmerkblatt (136 Prüfpunkte im Original, hier auf die wichtigsten Prüfgruppen kondensiert). Inkl. Beiblatt Leitungsweg-Prüfung Ersatz-/Vorsichtsignale (Isolationswiderstand ≥250 kΩ, Fremd-/Störspannung Soll 0 V~).",
+  abnahme:true,
+  items:[
+    {t:"Abschlussscheiben der Lichtsignale reinigen (keine säurehaltigen Mittel)", f:[6,6,12,null]},
+    {t:"Alle Signalgehäuse innen, Schaltkasten und Schirmkabelverteiler innen reinigen", f:[12,12,12,null]},
+    {t:"Sichtbehindernden Bewuchs entfernen", f:[12,12,12,null]},
+    {t:"Stimmt der Signalstandort mit dem Lageplan überein?", f:[null,null,null,"X"]},
+    {t:"Ist das Signal, wie in den Planunterlagen angegeben, bestückt?", f:[null,null,null,"X"]},
+    {t:"Ist die in der Signaltabelle angegebene obere Lichtpunkthöhe über SO eingehalten?", f:[null,null,null,"X"]},
+    {t:"Ist das Signal profilfrei aufgestellt?", f:[null,null,null,"X"]},
+    {t:"Sind die Lampenstromkreise auf die geforderten Werte eingestellt?", f:[null,null,null,"X"]},
+    {t:"Ist die Signalsicht in Ordnung, sind die Signalbilder zweifelsfrei erkennbar?", f:[null,null,null,"X"]},
+    {t:"Ist gewährleistet, dass andere Lichtquellen das Signalbild nicht überstrahlen?", f:[null,null,null,"X"]},
+    {t:"Ist der Korrosionsschutz in Ordnung?", f:[12,12,12,"X"]},
+    {t:"Ist der Betonfuß/das Fundament nach Rz und Lageplan eingebaut?", f:[null,null,null,"X"]},
+    {t:"Steht der Signalmast lotrecht und ist er fest montiert?", f:[12,12,12,"X"]},
+    {t:"Ist der Signalmast, die Signalbrücke bzw. der Signalausleger geerdet?", f:[12,12,12,"X"]},
+    {t:"Beträgt der Mindestabstand des Schutzgitters 600 mm?", f:[null,null,null,"X"]},
+    {t:"Ist der Signalschirm unbeschädigt und fest montiert?", f:[12,12,12,"X"]},
+    {t:"Sind die Signallaternen auf den vorgeschriebenen Ausrichtpunkt eingestellt?", f:[null,null,null,"X"]},
+    {t:"Sind die Streuscheiben eingebaut, richtig eingesetzt, sauber und unbeschädigt?", f:[12,12,12,"X"]},
+    {t:"Sind die vorgeschriebenen Lampen eingesetzt?", f:[null,null,null,"X"]},
+    {t:"Ist das Steigkabel richtig verlegt, befestigt und unbeschädigt?", f:[12,12,12,"X"]},
+    {t:"Ersatz-/Vorsichtsignalleitungen auf Fremd-/Störspannung und Isolationswiderstand geprüft?", f:[12,12,12,"X"]},
+    {t:"Ist die sekundäre Stellentfernung ≤ 10 m?", f:[null,null,null,"X"]},
+    {t:"Ist der Schirmkabelverteiler richtig befestigt, sauber und trocken?", f:[12,12,12,"X"]},
+    {t:"Ist der Signalschaltkasten fest montiert und unbeschädigt?", f:[12,12,12,null]},
+    {t:"Sind alle sichtbaren Klemmschrauben fest angezogen?", f:[24,24,24,"X"]},
+    {t:"Ist das richtige Schaltbild vorhanden?", f:[null,null,null,"X"]},
+    {t:"Ist das Ersatz-/Vorsichtsignal unbeschädigt, fest montiert und richtig ausgerichtet?", f:[24,24,24,"X"]},
+    {t:"Sind die Polarisationsfilter (Antiphantomscheiben) wirksam?", f:[12,12,12,"X"]},
+    {t:"Sind die Zusatzanzeiger richtig angeordnet, befestigt und unbeschädigt?", f:[null,null,null,"X"]},
+    {t:"Ist der Signalkopf des Schutzsignals unbeschädigt, fest montiert und geerdet?", f:[12,12,12,"X"]},
+    {t:"Ist die Fernrohröffnung des Schutzsignals verschlossen bzw. Schutzkappe aufgeschraubt?", f:[12,12,12,"X"]}
+  ]
+},
+{
+  id:"A10", title:"Merkblatt LED-Signal für ZSB 2000",
+  bemerkung:"LED-Matrixanzeiger-Familie. Spaltenbeschriftung „Meister LST | BezL” statt §-Nummern, gleiche Spaltenposition wie Standard-Merkblätter.",
+  abnahme:true,
+  items:[
+    {t:"Sind Signalschirm, Signalgeber und Anzeiger sauber, unbeschädigt und fest montiert?", f:[12,6,12,null]},
+    {t:"Sind Formsignale und Signalbezeichnungsschild vorschriftsgemäß angebracht?", f:[12,6,12,null]},
+    {t:"Sichtbehindernden Bewuchs entfernen", f:[12,12,12,null]},
+    {t:"Ist das Signal nach Lageplan aufgebaut und profilfrei aufgestellt?", f:[null,null,null,"X"]},
+    {t:"Ist die gelb-schwarze Gefahrenkennzeichnung nach GUV VA8 vorhanden (bei Profilbeschränkung)?", f:[24,24,24,"X"]},
+    {t:"Ist der Korrosionsschutz in Ordnung?", f:[24,24,24,"X"]},
+    {t:"Befindet sich die LED-Einheit innerhalb der zulässigen Einsatzdauer (laut Freigabe)?", f:[12,12,12,"X"]},
+    {t:"Ist das Steigkabel richtig verlegt, befestigt und unbeschädigt?", f:[12,12,12,"X"]},
+    {t:"Ist der Stahlerdfuß mit Flansch bis 600 mm unter Erdoberfläche rostfrei (ab 15 Jahre nach Einbau)?", f:[24,24,24,null]},
+    {t:"Steht der Signalmast lotrecht, ist er fest montiert und geerdet?", f:[12,12,24,"X"]},
+    {t:"Sind die Matrixanzeiger vorschriftsgemäß angeordnet?", f:[12,12,12,"X"]},
+    {t:"Ist nach Wechsel/Umbau die LED-Einheit auf Funktionstüchtigkeit geprüft (Testschalter)?", f:[null,null,null,"X"]},
+    {t:"Ist die LED-Matrix fehlerfrei (Testschalter betätigen)?", f:[12,12,12,"X"]},
+    {t:"Ist der Signalschaltkasten fest montiert und unbeschädigt?", f:[12,12,12,"X"]},
+    {t:"Sind die Baugruppen nach Plan angeschlossen (Stromversorgung, Bus, Abschlusswiderstand, Indusi-Magnet)?", f:[null,null,null,"X"]},
+    {t:"Sind die ECS-Stecker an PZB-BG und LSS-BG arretiert und beschriftet?", f:[24,24,24,"X"]},
+    {t:"Wurde eine Zuordnungsprüfung für jeden Signalstandort durchgeführt?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A20", title:"Merkblatt für Lichtsignale der ehemaligen DR",
+  bemerkung:"Deckt sowohl 60-V- als auch 180-V-Ws-Signalschaltung ab (siehe getrennte Merk-/Messblätter 892.9304.20 in Kennzahlen-Tab). Spaltenbeschriftung „Meister LST | BezL / Instandhalter BZ”.",
+  abnahme:true,
+  items:[
+    {t:"Abschlussscheiben der Lichtsignale reinigen (siehe 892.0103 Abschnitt 29a)", f:[6,6,12,null]},
+    {t:"Laternengehäuse innen/außen reinigen", f:[12,12,12,null]},
+    {t:"Kabelendverschlüsse und Lampentransformatoren nachsehen, Mängel beseitigen", f:[12,12,12,null]},
+    {t:"Sichtbehindernden Bewuchs entfernen", f:[12,12,12,null]},
+    {t:"Stimmt der Signalstandort mit dem Strecken- und Lageplan überein?", f:[null,null,null,"X"]},
+    {t:"Ist das Signal im richtigen Abstand von Gleismitte angeordnet (Einbauanweisung 892.9204.51)?", f:[null,null,null,"X"]},
+    {t:"Ist die Signalsicht in Ordnung, besteht nicht Gefahr der Signalverwechslung?", f:[null,null,null,"X"]},
+    {t:"Steht der Signalmast lotrecht, ist er fest montiert und richtig geerdet?", f:[12,12,12,"X"]},
+    {t:"Sind die Signallaternen auf den vorgeschriebenen Ausrichtpunkt eingestellt (Arbeitsinf. 892.9204.52)?", f:[null,null,null,"X"]},
+    {t:"Sind die Farb- und Streuscheiben richtig eingebaut, sauber und unbeschädigt?", f:[12,12,12,"X"]},
+    {t:"Sind die Signalkabel an das Signal richtig angeschlossen und die richtigen Lampen eingesetzt?", f:[null,null,null,"X"]},
+    {t:"Sind die Signallampen ausgewechselt (bei 60-V-Signalschaltung, alle 6 Monate; Ersatzrot 1×/Jahr)?", f:[6,6,6,null]},
+    {t:"Beträgt bei 60-V-Schaltung die Ausgangsspannung des AC/DC- bzw. DC/DC-Wandlers 60 V ± 1 %?", f:[12,12,12,"X"]},
+    {t:"Sind die Lampenstromkreise der 180-V-Ws-Schaltung richtig eingestellt (Einstellanweisung A51118-C206-C13-14-37)?", f:[null,null,null,"X"]},
+    {t:"Sind die Leerlaufströme der Lampentransformatoren gemäß Merk- und Messblatt richtig (stichprobenweise)?", f:[null,null,null,"X"]},
+    {t:"Sind die Kurzschlussbedingungen der Lampenstromkreise erfüllt?", f:[null,null,null,"X"]},
+    {t:"Funktioniert die 180-V-Ws- bzw. 60-V-Lichtsignalschaltung richtig (Merk-/Messblatt Seite 4205/4206)?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A30", title:"Merkblatt für Weichensignal EOW Siemens, Bauformen MSR32 und Switchguard DPC",
+  bemerkung:"LED-Signalgeber SIGLED 15-15 ws/bl (nur Switchguard DPC) alle 180 Monate austauschen.",
+  abnahme:true,
+  items:[
+    {t:"Abschlussscheiben der Signaloptiken reinigen", f:[12,12,12,null]},
+    {t:"LED-Signalgeber SIGLED 15-15 ws/bl austauschen (nur Switchguard DPC)", f:[180,180,180,null]},
+    {t:"Sichtprüfung/mechanische Funktionsprüfung (Abschlussscheiben, Gehäuse, Verdrehschutz, Lotrechtigkeit, Erdung)", f:[12,12,12,"X"]},
+    {t:"Sind ausschließlich LED-Signalgeber in Lichtfarbe Weiß angeschaltet (nur Switchguard DPC)?", f:[null,null,null,"X"]},
+    {t:"Signalgeber auf Ausfall von Leuchtdioden prüfen (Austausch bei ≥3 ausgefallenen LEDs)", f:[12,12,12,"X"]},
+    {t:"Sind Bestandsunterlagen (Bestandspläne PT1/PT2, Herstellerunterlagen) aktualisiert und vollständig?", f:[12,12,12,"X"]},
+    {t:"Sind die notwendigen Ersatzstoffe gemäß Erzeugnisübersicht System DPC vorhanden?", f:[12,12,12,null]}
+  ]
+},
+{
+  id:"A31", title:"Merkblatt für Weichensignal EOW Pintsch GmbH (Tiefenbach) mit LED-Signalgebern (reinweiß)",
+  bemerkung:"Umrüstung auf reinweiß-Typ T (Art. 083717) prüfen; Signalgeber-Austausch bei ≥4 ausgefallenen LED-Strängen (1 Strang = 2 LEDs).",
+  abnahme:true,
+  items:[
+    {t:"Abschlussscheiben der Signaloptiken reinigen", f:[12,12,12,null]},
+    {t:"Sichtbehindernden Bewuchs entfernen", f:[12,12,12,null]},
+    {t:"Ist das Weichensignal wie vorgeschrieben bestückt (Signalgeber reinweiß Typ T Art. 083717, Klemmbausteine ab Ausgabestand)?", f:[null,null,null,"X"]},
+    {t:"Sichtprüfung/mechanische Funktionsprüfung (Abschlussscheiben, Verdrehschutz, Gehäuse, Lotrechtigkeit, Erdung)", f:[12,12,12,"X"]},
+    {t:"Signalgeber auf Ausfall von Leuchtdioden prüfen (Austausch bei ≥4 ausgefallenen Strängen)", f:[60,60,60,"X"]},
+    {t:"Sind alle Bestandsunterlagen aktualisiert?", f:[12,12,12,"X"]},
+    {t:"Sind die notwendigen Ersatzstoffe vorhanden?", f:[12,12,12,null]}
+  ]
+},
+{
+  id:"A32", title:"Merkblatt für Weichensignale EOW BBR MAX-WN1-2 (EOW) und MAX-WN3-4-5-6 (EODKW)",
+  bemerkung:"LED-Platinen (Art. ZE10151) nach 10 Jahren Nutzungsdauer zwingend auswechseln; Austausch bereits bei Ausfall einer einzigen LED.",
+  abnahme:true,
+  items:[
+    {t:"Abschlussscheiben der Signaloptiken reinigen", f:[12,12,12,null]},
+    {t:"Sichtbehindernden Bewuchs entfernen", f:[12,12,12,null]},
+    {t:"Ist der freigegebene Signalgebertyp (LED-Platine Art. ZE10151, Ausgabestand F04) eingesetzt?", f:[null,null,null,"X"]},
+    {t:"Nutzungsdauer der Signalgeber anhand Inbetriebnahmedatum geprüft (Austausch nach 10 Jahren)?", f:[12,12,12,"X"]},
+    {t:"Sichtprüfung/mechanische Funktionsprüfung (Gehäuse, Erdung, Lotrechtigkeit, Verstellsicherung, Belüftungslöcher)", f:[12,12,12,"X"]},
+    {t:"Signalgeber auf Ausfall von Leuchtdioden prüfen (Austausch bereits bei 1 ausgefallenen LED)", f:[12,12,12,"X"]},
+    {t:"Sind alle Bestandsunterlagen aktualisiert?", f:[12,12,12,"X"]},
+    {t:"Sind die notwendigen Ersatzstoffe vorhanden?", f:[12,12,12,null]},
+    {t:"Nach Arbeiten an der Kabelanlage: Nennströme der Signalgeber geprüft und eingestellt?", f:[null,null,null,"X"]}
+  ]
+}
+];
+
+function renderMbList(){
+  const q = document.getElementById('mbSearch').value.toLowerCase();
+  const list = document.getElementById('mbList');
+  list.innerHTML = '';
+  merkblaetter.filter(m => (m.id+m.title+m.bemerkung).toLowerCase().includes(q)).forEach(m=>{
+    const div = document.createElement('div');
+    div.className = 'mb-item';
+    div.innerHTML = '<div class="mid">892.9304'+m.id+'</div><div class="mtitle">'+m.title+'</div>';
+    div.onclick = ()=>renderMbDetail(m);
+    list.appendChild(div);
+  });
+}
+
+function renderMbDetail(m){
+  let html = '<div class="mb-detail"><button class="close-detail" onclick="document.getElementById(\'mbDetail\').innerHTML=\'\'">✕</button>';
+  html += '<h3 style="margin-top:0;">892.9304'+m.id+' — '+m.title+'</h3>';
+  html += '<p class="hint">'+m.bemerkung+'</p>';
+  html += '<table><tr><th>Lfd.</th><th>Tätigkeit</th>';
+  freqCols.forEach(c=>html += '<th>'+freqColsFull[c]+'</th>');
+  html += '<th class="mb-mark">Abn./Umb.</th></tr>';
+  m.items.forEach((it,idx)=>{
+    html += '<tr><td>'+(idx+1)+'</td><td>'+it.t+'</td>';
+    it.f.forEach(v=>html += '<td style="text-align:center;">'+(v===null?'–':v)+'</td>');
+    html += '<td class="mb-mark'+(it.f[3]==="X"?' on':'')+'">'+(it.f[3]==="X"?'✓':'–')+'</td></tr>';
+  });
+  html += '</table></div>';
+  document.getElementById('mbDetail').innerHTML = html;
+}
+
+renderMbList();
+</script>
+
+</body>
+</html>

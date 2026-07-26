@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Ril 892 – Stellsysteme von Weichen</title>
+<style>
+  :root{
+    --bg:#0f1720; --panel:#182432; --panel2:#1f2e40;
+    --accent:#e2001a; --accent2:#ff6b6b; --text:#e8edf3; --muted:#9fb0c3;
+    --ok:#2ecc71; --warn:#f4b400; --line:#33465c;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);}
+  header{background:linear-gradient(135deg,#1a2636,#0f1720);padding:20px 28px;border-bottom:3px solid var(--accent);}
+  header a.back{color:var(--accent2);font-size:12px;text-decoration:none;}
+  header h1{margin:6px 0 0;font-size:22px;}
+  header p{margin:4px 0 0;color:var(--muted);font-size:13px;}
+  nav{display:flex;gap:6px;flex-wrap:wrap;background:var(--panel);padding:10px 28px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10;}
+  nav button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer;}
+  nav button.active{background:var(--accent);border-color:var(--accent);}
+  main{padding:22px 28px 60px;max-width:1100px;margin:0 auto;}
+  .view{display:none;}
+  .view.active{display:block;}
+  h2{border-left:4px solid var(--accent);padding-left:10px;}
+  h3{color:var(--accent2);font-size:15px;margin-top:26px;}
+  .hint{color:var(--muted);font-size:13px;}
+  /* Mindmap */
+  .branch{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:10px;overflow:hidden;}
+  .branch-head{padding:12px 16px;cursor:pointer;font-weight:600;display:flex;justify-content:space-between;align-items:center;}
+  .branch-head:hover{background:var(--panel2);}
+  .branch-body{display:none;padding:0 16px 14px;color:var(--muted);font-size:13.5px;line-height:1.6;}
+  .branch.open .branch-body{display:block;}
+  .branch.open .arrow{transform:rotate(90deg);}
+  .arrow{transition:transform .15s;color:var(--accent);}
+  .branch-body ul{margin:6px 0;padding-left:18px;}
+  .branch-body li{margin-bottom:4px;}
+  .tag{display:inline-block;background:var(--panel2);color:var(--accent2);font-size:11px;padding:1px 7px;border-radius:8px;margin-right:5px;}
+  /* Checkliste */
+  .step{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:10px 14px;margin-bottom:8px;cursor:pointer;font-size:13.5px;}
+  .step.done{border-left-color:var(--ok);opacity:.6;text-decoration:line-through;}
+  .step b{color:var(--accent2);text-decoration:none;display:inline;}
+  .step.done b{color:var(--ok);}
+  .steps-group{margin-top:18px;}
+  /* Kennzahlen tables */
+  table{width:100%;border-collapse:collapse;margin:10px 0 20px;font-size:13px;}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;}
+  th{background:var(--panel2);color:var(--accent2);}
+  tr:nth-child(even){background:#151f2b;}
+  .kbox{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin-bottom:18px;}
+  /* Merkblatt-Katalog */
+  #mbSearch{width:100%;padding:10px 14px;font-size:14px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);margin-bottom:14px;}
+  .mb-list{display:grid;gap:8px;margin-bottom:20px;}
+  .mb-item{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer;}
+  .mb-item:hover{border-color:var(--accent);}
+  .mb-item .mid{color:var(--accent2);font-size:11px;}
+  .mb-item .mtitle{font-weight:600;font-size:14px;}
+  .mb-detail{background:var(--panel);border:1px solid var(--accent);border-radius:10px;padding:16px 20px;}
+  .mb-mark{text-align:center;width:70px;}
+  .mb-mark.on{color:var(--ok);font-weight:700;}
+  .close-detail{float:right;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:4px 10px;cursor:pointer;}
+</style>
+</head>
+<body>
+<div id="pwGate" style="position:fixed;inset:0;background:#0f1720;color:#e8edf3;display:flex;align-items:center;justify-content:center;z-index:99999;font-family:'Segoe UI',Arial,sans-serif;">
+  <div style="background:#182432;border:1px solid #33465c;border-radius:12px;padding:28px 32px;max-width:320px;width:90%;text-align:center;">
+    <h2 style="margin:0 0 14px;font-size:17px;">Zugang geschützt</h2>
+    <input id="pwInput" type="password" placeholder="Passwort" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid #33465c;background:#1f2e40;color:#e8edf3;font-size:14px;margin-bottom:10px;box-sizing:border-box;" onkeydown="if(event.key==='Enter')checkPw()">
+    <button onclick="checkPw()" style="width:100%;padding:10px;border-radius:8px;border:none;background:#e2001a;color:#fff;font-size:14px;cursor:pointer;">Öffnen</button>
+    <p id="pwError" style="color:#ff6b6b;font-size:12px;margin:10px 0 0;display:none;">Falsches Passwort.</p>
+  </div>
+</div>
+<script>
+(function(){
+  var ok = localStorage.getItem('ril892auth') === 'ok';
+  if(ok){
+    var g=document.getElementById('pwGate');
+    if(g) g.style.display='none';
+  }
+  window.checkPw = function(){
+    var v = document.getElementById('pwInput').value;
+    if(v === '1234'){
+      localStorage.setItem('ril892auth','ok');
+      document.getElementById('pwGate').style.display='none';
+    } else {
+      document.getElementById('pwError').style.display='block';
+    }
+  };
+})();
+</script>
+
+
+<header>
+  <a class="back" href="ril892_zentrum.html">← Zurück zum Hub</a>
+  <h1>Ril 892 — Stellsysteme von Weichen</h1>
+  <p>892.9303 Anhang 3 Merk-/Messblätter (elektrische &amp; hydraulische Weichenantriebe, Zungenprüfkontakte, Endlagenprüfer, Weichenüberwachung).</p>
+</header>
+
+<nav>
+  <button class="active" data-view="mindmap">Mindmap Antriebsfamilien</button>
+  <button data-view="checkliste">Checkliste: Stellkraft prüfen</button>
+  <button data-view="kennzahlen">Kennzahlen &amp; Grenzwerte</button>
+  <button data-view="katalog">Merkblätter (892.9303)</button>
+</nav>
+
+<main>
+
+  <!-- MINDMAP -->
+  <section id="mindmap" class="view active">
+    <h2>Mindmap — Weichenantriebs-Familien (892.9303 Anhang 3)</h2>
+    <p class="hint">Klick auf einen Ast zum Auf-/Zuklappen. Diese Baugruppe enthält keine eigene Grundsätze-Datei — Struktur folgt der Anhang-3-Gliederung nach Antriebsfamilie plus Zubehör (Zungenprüfkontakt, Endlagenprüfer, Weichenüberwachung).</p>
+
+    <div class="branch open">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>1. S700-Familie (S700/DB700/SuH60/43258/DB258/WA350)</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <p>Klassische elektromechanische Weichenantriebe, größte gemeinsame Bauformfamilie. Kupplung rutscht bei Überlast (Stellkraftbegrenzung) — bei Austauschbedarf ist statt Antriebstausch auch reiner Kupplungstausch zulässig.</p>
+        <ul>
+          <li><b>Drehstrom-Variante</b> (A01) — Standardausführung.</li>
+          <li><b>Gleichstrom-Variante</b> (A02) — für Gleichstrom-Stellwerke.</li>
+          <li><b>Als Schnellläufer</b> (A03, Dreh-/Gleichstrom) — höhere Umstellgeschwindigkeit für Ablauf-/Rangiertechnik.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>2. S700K-Familie (S700K, S700V, S700KM)</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>S700K/S700V/S700KM</b> (A04) — mit Kugelgewindespindel statt Zahnstange, feinere Einstellbarkeit.</li>
+          <li><b>S700K ab Version 2</b> (A13) — überarbeitete Version mit zusätzlicher Erdungsprüfung und geändertem Prüfpunktset.</li>
+          <li>Bei zu hoher Rutschkraft: Einstellung vor Ort nach TM RS 01/2004 statt Austausch (siehe Kennzahlen-Tab).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>3. L700-Familie (L700H, L700M, L826H)</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>L700H, L700H-P/Z, L826H</b> (A06) — Fristenspalten hier nach Belastungsklasse statt Rollenname: <span class="tag">Stark BKZ50</span> <span class="tag">Normal BKZ40</span> <span class="tag">Schwach BKZ30</span> (siehe Hinweis Kennzahlen-Tab).</li>
+          <li><b>L700M</b> (A05) — Antriebsvariante mit eigenem Schmierplan, Standard-Fristenspalten (28/29/30/ALV).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>4. ELS710 (elektrohydraulischer Antrieb)</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <p>Neuere Antriebsbauform mit Kugelgewindespindel, ähnlicher Wartungsablauf wie S700K (Stellschieber/Zungenprüferschieber, Kugelgewindespindel fetten).</p>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>5. Zubehör: Zungenprüfkontakt, Endlagenprüfer, Weichenüberwachung</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>Zungenprüfkontakt (ZprK) Bauform Siemens</b> (A08) — im richtigen Schwellenfach, geerdet.</li>
+          <li><b>Zungenprüfkontakt (ZprK) Bauform Thales (SEL)</b> (A11) — funktional äquivalent, andere Bauform.</li>
+          <li><b>Endlagenprüfer 319 Bauform Siemens (ELP 319)</b> — zwei Typvarianten: Typ A10 und Typ A40 (C25211-A95-A40), jeweils eigenes Merkblatt.</li>
+          <li><b>Weichenüberwachungseinrichtung WUE (Bauform Siemens)</b> — Schaltkasten-Prüfung, Standort/Erdung/Bestückung.</li>
+          <li><b>Weichenüberwachungseinrichtung WE (Bauform SEL)</b> — funktional äquivalent zur WUE.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>6. Rückholfeder für Rückfallweichen</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <p>Mechanisches Element für Rückfallweichen (Weichen ohne Antrieb, die nach Auffahrt selbsttätig zurückfedern). Eigenständiges Referenzdokument, nicht mehr als separates Vordruck-Kürzel im aktuellen Anhang 3 geführt (ältere Nummerierung 892.02 Anlage 81–86).</p>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- CHECKLISTE -->
+  <section id="checkliste" class="view">
+    <h2>Checkliste — Stellkraft (Rutschkraft) prüfen (892.9203A90)</h2>
+    <p class="hint">Einheitliches Messverfahren für alle Weichenantriebstypen. Klick auf einen Schritt zum Abhaken.</p>
+
+    <div class="steps-group">
+      <h3>Vorbereitung</h3>
+      <div class="step" onclick="toggleStep(this)"><b>1.</b> Vorgeschriebenen Messbolzen (Durchmesser und Länge) verwenden.</div>
+      <div class="step" onclick="toggleStep(this)"><b>2.</b> Ausrichtung des Messbolzens prüfen: Pfeil auf dem Messbolzendeckel muss vom Weichenanfang gesehen nach rechts zeigen.</div>
+      <div class="step" onclick="toggleStep(this)"><b>3.</b> Weichenantrieb muss in einer Ebene mit Schieberstange und Stellstange sein.</div>
+    </div>
+
+    <div class="steps-group">
+      <h3>Messung</h3>
+      <div class="step" onclick="toggleStep(this)"><b>4.</b> Maximale Stellkraft (Rutschkraft) ca. 1 Sekunde nach Beginn des Rutschens der Kupplung ermitteln.</div>
+      <div class="step" onclick="toggleStep(this)"><b>5.</b> Ergebnis mit der maximal zulässigen Stellkraft aus der Tabelle Ril 892.9302A95 vergleichen (Grenzwerte siehe Kennzahlen-Tab).</div>
+    </div>
+
+    <div class="steps-group">
+      <h3>Beurteilung bei Überschreitung</h3>
+      <div class="step" onclick="toggleStep(this)"><b>6.</b> Bei S700K/S700KM: Rutschkraft vor Ort nach TM RS 01/2004 einstellen.</div>
+      <div class="step" onclick="toggleStep(this)"><b>7.</b> Bei allen übrigen Antrieben: Austausch des Antriebs (bei S700-Familie genügt alternativ Kupplungstausch).</div>
+    </div>
+
+    <div class="steps-group">
+      <h3>Beurteilung bei Unterschreitung</h3>
+      <div class="step" onclick="toggleStep(this)"><b>8.</b> Umstellwiderstand der Weiche messen und Differenz zur Stellkraft (Stellkraftreserve) bilden.</div>
+      <div class="step" onclick="toggleStep(this)"><b>9.</b> Prüfen: Rutschkraft sollte mindestens Faktor 1,2 über dem Maximalwert des Umstellwiderstandes liegen.</div>
+      <div class="step" onclick="toggleStep(this)"><b>10.</b> Bei Gefährdung der Verfügbarkeit: Antrieb austauschen (Störungsursache prüfen, ob zu geringe Stellkraft verantwortlich ist).</div>
+    </div>
+  </section>
+
+  <!-- KENNZAHLEN -->
+  <section id="kennzahlen" class="view">
+    <h2>Kennzahlen &amp; Grenzwerte</h2>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Legende Merkblatt-Katalog</h3>
+      <table>
+        <tr><th>Spalte</th><th>Bedeutung</th></tr>
+        <tr><td>§28 / §29 / §30</td><td>Instandhaltungsfrist (Monate) je Arbeitsverantwortlichem/Meister LST — Absatz-Nr. nach Ril 892.0103 (Standardkonvention der meisten Merkblätter dieser Baugruppe)</td></tr>
+        <tr><td>ALV / BezL</td><td>Frist bei "Arbeiten lassen vor Ort" bzw. Bezirksleiter (Absatz 40)</td></tr>
+        <tr><td>Abn./Umb.</td><td>Abnahme- bzw. Umbauprüfung (einmalig nach Montage/Instandsetzung)</td></tr>
+      </table>
+      <p class="hint"><b>Achtung Sonderfall L700H/L700H-P-Z/L826H:</b> dieses eine Merkblatt verwendet statt der Standardspalten 28/29/30 die Belastungsklassen <b>Stark (BKZ50)</b>, <b>Normal (BKZ40)</b>, <b>Schwach (BKZ30)</b> in identischer Spaltenposition — im Katalog technisch als 28/29/30 hinterlegt, inhaltlich aber nach Belastung statt Rolle gestaffelt.</p>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Stellkraft-Grenzwerte (892.9203A90 / Tabelle 892.9302A95)</h3>
+      <table>
+        <tr><th>Antriebsfamilie</th><th>Max. zulässige Stellkraft</th></tr>
+        <tr><td>DB258 / WA350</td><td>6,5 kN</td></tr>
+        <tr><td>S700-Familie</td><td>9,5 kN</td></tr>
+        <tr><td>S700 (Sonderfall)</td><td>5,5 kN</td></tr>
+      </table>
+      <p class="hint">Vollständige Werte-Tabelle in Ril 892.9302A95. Stellkraftreserve-Faustregel: Rutschkraft sollte ≥ Faktor 1,2 über dem maximalen Umstellwiderstand liegen.</p>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Messverfahren — Fehlerquellen ausschließen</h3>
+      <table>
+        <tr><th>Punkt</th><th>Vorgabe</th></tr>
+        <tr><td>Messzeitpunkt</td><td>ca. 1 s nach Rutschbeginn der Kupplung (nicht die kurzzeitige Kraftspitze davor)</td></tr>
+        <tr><td>Messbolzen-Ausrichtung</td><td>Pfeil auf Deckel zeigt vom Weichenanfang gesehen nach rechts</td></tr>
+        <tr><td>Ebenheit</td><td>Weichenantrieb muss in einer Ebene mit Schieberstange und Stellstange liegen</td></tr>
+        <tr><td>Messbolzen</td><td>vorgeschriebenen Durchmesser und Länge verwenden</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Bezeichnungsschild-Fristen (Beispiel S700/S700M-Familie)</h3>
+      <table>
+        <tr><th>Prüfpunkt</th><th>§28 / §29 / §30 (Monate)</th></tr>
+        <tr><td>Weichenbezeichnungsschild reinigen</td><td>6 / 3 / 12</td></tr>
+        <tr><td>Weichenbezeichnungsschild nach Lageplan vorhanden/lesbar</td><td>2 / 2 / 4</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <!-- KATALOG -->
+  <section id="katalog" class="view">
+    <h2>Merkblatt-Katalog — 892.9303 Anhang 3</h2>
+    <input id="mbSearch" type="text" placeholder="Suche nach Titel, Vordruck-Nr. oder Stichwort…" oninput="renderMbList()">
+    <div id="mbList" class="mb-list"></div>
+    <div id="mbDetail"></div>
+  </section>
+
+</main>
+
+<script>
+function toggleBranch(el){ el.parentElement.classList.toggle('open'); }
+function toggleStep(el){ el.classList.toggle('done'); }
+
+document.querySelectorAll('nav button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.view).classList.add('active');
+  });
+});
+
+const freqCols = ["28","29","30","alv"];
+const freqColsFull = {"28":"§28 (Mon.)","29":"§29 (Mon.)","30":"§30 (Mon.)","alv":"ALV/BezL (Mon.)"};
+
+const merkblaetter = [
+{
+  id:"A01", title:"Weichenantrieb S700, DB700, SuH60, 43258, DB258, WA350 (Drehstrom)",
+  bemerkung:"Klassische S700-Familie, Standardausführung Drehstrom.",
+  abnahme:true,
+  items:[
+    {t:"Zahnstange und Zungenprüferschieber schmieren (bei WA350 andere Frist: 6/6/6)", f:[6,6,12,null]},
+    {t:"Zahnräder Motor-/Schneckenwelle, Verzahnung Zahnstange, Handkurbelsperre und Kurbelöffnungsabdeckung schmieren (bei WA350: 6/6/6)", f:[12,12,12,null]},
+    {t:"Scheiben des Getriebeblockes schmieren (bei WA350: Schmiernippel Festhaltescheibe, 6/6/6)", f:[24,24,24,null]},
+    {t:"Weichenbezeichnungsschild reinigen", f:[6,3,12,null]},
+    {t:"Richtiger Weichenantrieb eingebaut?", f:[null,null,null,"X"]},
+    {t:"Weichenbezeichnungsschild nach Lageplan vorhanden und lesbar?", f:[2,2,4,"X"]}
+  ]
+},
+{
+  id:"A02", title:"Weichenantrieb S700, DB700, SuH60, 43258, DB258, WA350 (Gleichstrom)",
+  bemerkung:"Gleichstrom-Variante der S700-Familie für Gleichstrom-Stellwerke.",
+  abnahme:true,
+  items:[
+    {t:"Zahnstange und Zungenprüferschieber schmieren", f:[6,6,12,null]},
+    {t:"Zahnräder, Verzahnung, Handkurbelsperre und Kurbelöffnungsabdeckung schmieren", f:[12,12,12,null]},
+    {t:"Scheiben des Getriebeblockes schmieren", f:[24,24,24,null]},
+    {t:"Weichenbezeichnungsschild reinigen", f:[6,3,12,null]},
+    {t:"Richtiger Weichenantrieb eingebaut?", f:[null,null,null,"X"]},
+    {t:"Weichenbezeichnungsschild nach Lageplan vorhanden und lesbar?", f:[2,2,4,"X"]}
+  ]
+},
+{
+  id:"A03", title:"Weichenantrieb S700, DB700, SuH60, DB258, WA350 als Schnellläufer (Drehstrom/Gleichstrom)",
+  bemerkung:"Schnellläufer-Variante für höhere Umstellgeschwindigkeit (Rangier-/Ablauftechnik).",
+  abnahme:true,
+  items:[
+    {t:"Zahnstange und Zungenprüferschieber schmieren", f:[6,6,12,null]},
+    {t:"Zahnräder, Verzahnung, Handkurbelsperre und Kurbelöffnungsabdeckung schmieren", f:[12,12,12,null]},
+    {t:"Scheiben des Getriebeblockes schmieren", f:[24,24,24,null]},
+    {t:"Weichenbezeichnungsschild reinigen", f:[6,3,12,null]},
+    {t:"Richtiger Weichenantrieb (Schnellläufer-Variante) eingebaut?", f:[null,null,null,"X"]},
+    {t:"Umstellzeit im zulässigen Bereich für Schnellläufer-Betrieb?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A04", title:"Weichenantrieb S700K, S700V und S700KM",
+  bemerkung:"Kugelgewindespindel-Variante der S700-Familie.",
+  abnahme:true,
+  items:[
+    {t:"Stellschieber und Zungenprüferschieber fetten, Schaltlineal und Sperrschieber ölen", f:[12,6,12,null]},
+    {t:"Kugelgewindespindel fetten (in beiden Endlagen, Antrieb dabei mehrmals umstellen)", f:[12,12,24,null]},
+    {t:"Handkurbelritzel: Achse und Hohlraum im Zahnrad fetten (Wellensicherungsring nicht überdehnen)", f:[24,24,24,null]},
+    {t:"Weichenbezeichnungsschild reinigen", f:[6,3,12,null]},
+    {t:"Richtiger Weichenantrieb eingebaut, geerdet?", f:[null,null,null,"X"]},
+    {t:"Rutschkraft-Messung durchgeführt (siehe Checkliste-Tab), Ergebnis mit Tabelle 892.9302A95 verglichen?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A05", title:"Weichenantrieb L700M",
+  bemerkung:"L700-Familie, Standardfristenspalten (im Unterschied zu L700H).",
+  abnahme:true,
+  items:[
+    {t:"Antrieb schmieren nach Wartungsanleitung", f:[12,12,24,null]},
+    {t:"Zungenprüferschieber schmieren", f:[6,6,12,null]},
+    {t:"Weichenbezeichnungsschild reinigen", f:[6,3,12,null]},
+    {t:"Richtiger Weichenantrieb eingebaut?", f:[null,null,null,"X"]},
+    {t:"Weichenbezeichnungsschild nach Lageplan vorhanden?", f:[2,2,4,"X"]}
+  ]
+},
+{
+  id:"A06", title:"Weichenantrieb L700H, L700H-P/Z und L826H",
+  bemerkung:"Achtung: Spalten hier nach Belastungsklasse Stark(BKZ50)/Normal(BKZ40)/Schwach(BKZ30) statt Rollenname — siehe Hinweis im Kennzahlen-Tab.",
+  abnahme:true,
+  items:[
+    {t:"Stellschieber und Zungenprüferschieber fetten", f:[12,12,12,null]},
+    {t:"Prüferriegel, Wippe und Winkelhebel fetten (entfällt bei L826H)", f:[12,12,24,null]},
+    {t:"Öl nachfüllen (bei Bedarf)", f:[null,null,null,null]},
+    {t:"Weichenbezeichnungsschild reinigen", f:[12,12,12,null]},
+    {t:"Richtiger Weichenantrieb eingebaut?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A13", title:"Weichenantrieb S700K ab Version 2",
+  bemerkung:"Überarbeitete S700K-Version mit zusätzlicher Erdungsprüfung.",
+  abnahme:true,
+  items:[
+    {t:"Stellschieber und Zungenprüferschieber fetten, Schaltlineal und Sperrschieber ölen", f:[12,6,12,"X"]},
+    {t:"Kugelgewindespindel fetten (in beiden Endlagen, mehrmals umstellen)", f:[12,12,24,"X"]},
+    {t:"Zahnräder fetten", f:[12,12,24,"X"]},
+    {t:"Weichenbezeichnungsschild reinigen", f:[12,12,12,null]},
+    {t:"Antrieb geerdet?", f:[12,12,12,"X"]},
+    {t:"Weichenbezeichnungsschild nach Lageplan vorhanden?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A15", title:"Weichenantrieb ELS710",
+  bemerkung:"Elektrohydraulischer Antrieb, ähnlicher Wartungsablauf wie S700K.",
+  abnahme:true,
+  items:[
+    {t:"Stellschieber, Zungenprüferschieber und Schaltlineal säubern, Sperrkante Kupplungsgehäuse und Sperrschieber fetten", f:[12,6,12,"X"]},
+    {t:"Kugelgewindespindel fetten (in beiden Endlagen, mehrmals umstellen)", f:[12,12,24,"X"]},
+    {t:"Weichenbezeichnungsschild reinigen", f:[12,12,12,null]},
+    {t:"Antrieb geerdet und richtig eingebaut?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A08", title:"Zungenprüfkontakt (ZprK) Bauform Siemens",
+  bemerkung:"Prüft korrekte Zungenanlage der Weiche.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen und Schmieren der Zungenprüferschieber und Verbindungsbolzen", f:[6,6,12,null]},
+    {t:"Zungenprüfkontakt im richtigen Schwellenfach eingebaut?", f:[null,null,null,"X"]},
+    {t:"Zungenprüfkontakt geerdet?", f:[2,1,4,"X"]}
+  ]
+},
+{
+  id:"A11", title:"Zungenprüfkontakt (ZprK) Bauform Thales (SEL)",
+  bemerkung:"Funktional äquivalent zur Siemens-Bauform (A08), andere Herstellerbauform.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen und Schmieren der Zungenprüferschieber und Verbindungsbolzen", f:[6,6,12,null]},
+    {t:"Zungenprüfkontakt im richtigen Schwellenfach eingebaut?", f:[null,null,null,"X"]},
+    {t:"Zungenprüfkontakt geerdet?", f:[2,1,4,"X"]}
+  ]
+},
+{
+  id:"A09/A14", title:"Endlagenprüfer 319 Bauform Siemens (ELP 319) — Typ A10 / Typ A40 (C25211-A95-A40)",
+  bemerkung:"Zwei Typvarianten mit jeweils eigenem Merkblatt, gleicher Prüfansatz.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen und Schmieren der Zungenprüferschieber und Verbindungsbolzen", f:[12,6,12,null]},
+    {t:"Fettkammer in der Führungsmuffe von der Dichtungsseite nachfüllen", f:[12,12,24,null]},
+    {t:"ELP im richtigen Schwellenfach eingebaut?", f:[null,null,null,"X"]},
+    {t:"ELP geerdet?", f:[12,12,12,"X"]}
+  ]
+},
+{
+  id:"A10", title:"Weichenüberwachungseinrichtung WUE (Bauform Siemens)",
+  bemerkung:"Schaltkasten-basierte Weichenüberwachung, freqCols hier als Wm/Sig/BezL benannt (gleiche 28/29/30-Fristen).",
+  abnahme:true,
+  items:[
+    {t:"Reinigen: Schaltkasten", f:[12,12,12,null]},
+    {t:"Ölen: Scharniere, Riegel, Schloss", f:[12,12,12,null]},
+    {t:"Beseitigen von Pflanzenwuchs", f:[12,12,12,null]},
+    {t:"Standort stimmt mit Lageplan überein?", f:[null,null,null,"X"]},
+    {t:"Schaltkasten entsprechend Planunterlagen bestückt, profilfrei aufgestellt?", f:[null,null,null,"X"]},
+    {t:"Schaltkasten standsicher befestigt und geerdet?", f:[12,12,12,"X"]}
+  ]
+},
+{
+  id:"V12", title:"Weichenüberwachungseinrichtung WE (Bauform SEL)",
+  bemerkung:"Funktional äquivalent zur WUE (A10), andere Herstellerbauform.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen: Schaltkasten", f:[12,12,12,null]},
+    {t:"Ölen: Scharniere, Riegel, Schloss", f:[12,12,12,null]},
+    {t:"Beseitigung Pflanzenwuchs", f:[12,12,12,null]},
+    {t:"Standort stimmt mit Lageplan überein?", f:[null,null,null,"X"]},
+    {t:"Schaltkasten entsprechend Planunterlagen bestückt, profilfrei aufgestellt?", f:[null,null,null,"X"]},
+    {t:"Schaltkasten standsicher befestigt und geerdet?", f:[12,12,12,"X"]}
+  ]
+}
+];
+
+function renderMbList(){
+  const q = document.getElementById('mbSearch').value.toLowerCase();
+  const list = document.getElementById('mbList');
+  list.innerHTML = '';
+  merkblaetter.filter(m => (m.id+m.title+m.bemerkung).toLowerCase().includes(q)).forEach(m=>{
+    const div = document.createElement('div');
+    div.className = 'mb-item';
+    div.innerHTML = '<div class="mid">892.9303'+m.id+'</div><div class="mtitle">'+m.title+'</div>';
+    div.onclick = ()=>renderMbDetail(m);
+    list.appendChild(div);
+  });
+}
+
+function renderMbDetail(m){
+  let html = '<div class="mb-detail"><button class="close-detail" onclick="document.getElementById(\'mbDetail\').innerHTML=\'\'">✕</button>';
+  html += '<h3 style="margin-top:0;">892.9303'+m.id+' — '+m.title+'</h3>';
+  html += '<p class="hint">'+m.bemerkung+'</p>';
+  html += '<table><tr><th>Lfd.</th><th>Tätigkeit</th>';
+  freqCols.forEach(c=>html += '<th>'+freqColsFull[c]+'</th>');
+  html += '<th class="mb-mark">Abn./Umb.</th></tr>';
+  m.items.forEach((it,idx)=>{
+    html += '<tr><td>'+(idx+1)+'</td><td>'+it.t+'</td>';
+    it.f.forEach(v=>html += '<td style="text-align:center;">'+(v===null?'–':v)+'</td>');
+    html += '<td class="mb-mark'+(it.f[3]==="X"?' on':'')+'">'+(it.f[3]==="X"?'✓':'–')+'</td></tr>';
+  });
+  html += '</table></div>';
+  document.getElementById('mbDetail').innerHTML = html;
+}
+
+renderMbList();
+</script>
+
+</body>
+</html>

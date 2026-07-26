@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Ril 892 – Felderblock, Relaisblock, TF-Block</title>
+<style>
+  :root{
+    --bg:#0f1720; --panel:#182432; --panel2:#1f2e40;
+    --accent:#e2001a; --accent2:#ff6b6b; --text:#e8edf3; --muted:#9fb0c3;
+    --ok:#2ecc71; --warn:#f4b400; --line:#33465c;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);}
+  header{background:linear-gradient(135deg,#1a2636,#0f1720);padding:20px 28px;border-bottom:3px solid var(--accent);}
+  header a.back{color:var(--accent2);font-size:12px;text-decoration:none;}
+  header h1{margin:6px 0 0;font-size:22px;}
+  header p{margin:4px 0 0;color:var(--muted);font-size:13px;}
+  nav{display:flex;gap:6px;flex-wrap:wrap;background:var(--panel);padding:10px 28px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10;}
+  nav button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer;}
+  nav button.active{background:var(--accent);border-color:var(--accent);}
+  main{padding:22px 28px 60px;max-width:1100px;margin:0 auto;}
+  .view{display:none;}
+  .view.active{display:block;}
+  h2{border-left:4px solid var(--accent);padding-left:10px;}
+  h3{color:var(--accent2);font-size:15px;margin-top:26px;}
+  .hint{color:var(--muted);font-size:13px;}
+  /* Mindmap */
+  .branch{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:10px;overflow:hidden;}
+  .branch-head{padding:12px 16px;cursor:pointer;font-weight:600;display:flex;justify-content:space-between;align-items:center;}
+  .branch-head:hover{background:var(--panel2);}
+  .branch-body{display:none;padding:0 16px 14px;color:var(--muted);font-size:13.5px;line-height:1.6;}
+  .branch.open .branch-body{display:block;}
+  .branch.open .arrow{transform:rotate(90deg);}
+  .arrow{transition:transform .15s;color:var(--accent);}
+  .branch-body ul{margin:6px 0;padding-left:18px;}
+  .branch-body li{margin-bottom:4px;}
+  .tag{display:inline-block;background:var(--panel2);color:var(--accent2);font-size:11px;padding:1px 7px;border-radius:8px;margin-right:5px;}
+  /* Checkliste */
+  .step{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:10px 14px;margin-bottom:8px;cursor:pointer;font-size:13.5px;}
+  .step.done{border-left-color:var(--ok);opacity:.6;text-decoration:line-through;}
+  .step b{color:var(--accent2);text-decoration:none;display:inline;}
+  .step.done b{color:var(--ok);}
+  .steps-group{margin-top:18px;}
+  /* Kennzahlen tables */
+  table{width:100%;border-collapse:collapse;margin:10px 0 20px;font-size:13px;}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;}
+  th{background:var(--panel2);color:var(--accent2);}
+  tr:nth-child(even){background:#151f2b;}
+  .kbox{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin-bottom:18px;}
+  /* Merkblatt-Katalog */
+  #mbSearch{width:100%;padding:10px 14px;font-size:14px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);margin-bottom:14px;}
+  .mb-list{display:grid;gap:8px;margin-bottom:20px;}
+  .mb-item{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer;}
+  .mb-item:hover{border-color:var(--accent);}
+  .mb-item .mid{color:var(--accent2);font-size:11px;}
+  .mb-item .mtitle{font-weight:600;font-size:14px;}
+  .mb-detail{background:var(--panel);border:1px solid var(--accent);border-radius:10px;padding:16px 20px;}
+  .mb-mark{text-align:center;width:70px;}
+  .mb-mark.on{color:var(--ok);font-weight:700;}
+  .close-detail{float:right;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:4px 10px;cursor:pointer;}
+</style>
+</head>
+<body>
+<div id="pwGate" style="position:fixed;inset:0;background:#0f1720;color:#e8edf3;display:flex;align-items:center;justify-content:center;z-index:99999;font-family:'Segoe UI',Arial,sans-serif;">
+  <div style="background:#182432;border:1px solid #33465c;border-radius:12px;padding:28px 32px;max-width:320px;width:90%;text-align:center;">
+    <h2 style="margin:0 0 14px;font-size:17px;">Zugang geschützt</h2>
+    <input id="pwInput" type="password" placeholder="Passwort" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid #33465c;background:#1f2e40;color:#e8edf3;font-size:14px;margin-bottom:10px;box-sizing:border-box;" onkeydown="if(event.key==='Enter')checkPw()">
+    <button onclick="checkPw()" style="width:100%;padding:10px;border-radius:8px;border:none;background:#e2001a;color:#fff;font-size:14px;cursor:pointer;">Öffnen</button>
+    <p id="pwError" style="color:#ff6b6b;font-size:12px;margin:10px 0 0;display:none;">Falsches Passwort.</p>
+  </div>
+</div>
+<script>
+(function(){
+  var ok = localStorage.getItem('ril892auth') === 'ok';
+  if(ok){
+    var g=document.getElementById('pwGate');
+    if(g) g.style.display='none';
+  }
+  window.checkPw = function(){
+    var v = document.getElementById('pwInput').value;
+    if(v === '1234'){
+      localStorage.setItem('ril892auth','ok');
+      document.getElementById('pwGate').style.display='none';
+    } else {
+      document.getElementById('pwError').style.display='block';
+    }
+  };
+})();
+</script>
+
+
+<header>
+  <a class="back" href="ril892_zentrum.html">← Zurück zum Hub</a>
+  <h1>Ril 892 — Felderblock, Relaisblock, TF-Block</h1>
+  <p>892.9128 Grundsätze Felderblock + 892.9328 Anhang 28 Merk-/Messblätter. Ältere elektromechanische Zugfolge-/Abhängigkeitstechnik (Stellwerks-übergreifend).</p>
+</header>
+
+<nav>
+  <button class="active" data-view="mindmap">Mindmap Grundsätze &amp; Bauteile</button>
+  <button data-view="checkliste">Checkliste: Relais prüfen</button>
+  <button data-view="kennzahlen">Kennzahlen &amp; Grenzwerte</button>
+  <button data-view="katalog">Merkblätter (892.9328)</button>
+</nav>
+
+<main>
+
+  <!-- MINDMAP -->
+  <section id="mindmap" class="view active">
+    <h2>Mindmap — Grundsätze 892.9128 &amp; Bauteilfamilien</h2>
+    <p class="hint">Klick auf einen Ast zum Auf-/Zuklappen. Die Grundsätze-PDF liegt nur als Auszug (§1–2) vor; die Bauteilstruktur ist zusätzlich aus dem Anhang 28 (892.9328) abgeleitet.</p>
+
+    <div class="branch open">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>1. Grundsätze — §1–2 Allgemeines &amp; Blockarten</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>Geltungsbereich:</b> DB InfraGO AG, Geschäftsbereich Fahrweg — gilt für Montage und Instandhaltung von Felderblockanlagen aller Bauformen.</li>
+          <li><b>Zwei Blockarten:</b> Streckenblock (zwischen benachbarten Zugfolgestellen einer Strecke) und Bahnhofsblock (zwischen mehreren Stellwerken eines Bahnhofes).</li>
+          <li><b>Aufgabe:</b> Felderblockeinrichtungen stellen Abhängigkeiten her — auch zwischen Stellwerks- und BÜ-Einrichtungen (über Tastensperren und Anschalter).</li>
+          <li><b>Wirkprinzip:</b> Anlagenteile blockieren (geblockt) die Bedienung von Weichen und Signalen bzw. gestatten sie (entblockt).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>2. Blockfelder (Wechsel-/Gleichstrom)</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>Wechselstromblockfeld</b> (A01) — im Bahnhofsblock verdoppeln sich die Meister-LST-Fristen gegenüber dem Streckenblock-Einsatz.</li>
+          <li><b>Gleichstromblockfeld</b> (V02) — funktional äquivalent, andere Stromart, identischer Reinigungs-/Ölvorgang.</li>
+          <li>Reinigung beider Feldtypen: faserfreier Lappen oder lederumwickeltes Holzstäbchen, blanke Eisenteile mit Uhrenöl — Edelmetallauflage an Kontakten darf nicht beschädigt werden.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>3. Tastensperren, Anschalter &amp; Blockinduktoren</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>Anschalter</b> (V03) — stellt Abhängigkeit Stellwerk↔BÜ-Einrichtung her.</li>
+          <li><b>Elektrische Tastensperren</b> (V04) — Dauerstromtastensperre (mit Drehanker oder mechanischer Ankerabfallüberwachung) und Springtastensperre.</li>
+          <li><b>Blockinduktoren</b> (V05) — Handinduktor und Einankerumformer für Blockstrom, zur manuellen Stromerzeugung für Blockfelder.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>4. Relais, Signalmelder &amp; Schlüsseltechnik</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>Signalmelder, Spiegelfelder und Relais</b> (A06) — für mechanische und elektromechanische Anlagen, Relais-Bestückung nach Rz S 2665.00/S 2666.00/S 3055.10 — Kontaktänderungen durch Drehen/Verstellen sind untersagt.</li>
+          <li><b>Relaisblock</b> (A08) — Gruppengestell mit mehreren Relais, Isolationswiderstand-Grenzwert (siehe Kennzahlen-Tab).</li>
+          <li><b>Schlüsseltaste/Schlüsselschalter</b> (V07) — mit oder ohne Zählwerk, Schlüsseltaste kehrt nach Loslassen in Grundstellung zurück, Schlüsselschalter bleibt in umgelegter Stellung.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>5. Prüfmaß-Verfahren (reine Prüfformulare)</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <p>Drei spezielle Prüfmaß-Vordrucke für Feinjustage-Nachweise, siehe Kennzahlen-Tab für Details:</p>
+        <ul>
+          <li><b>Prüfmaß „C"</b> — Inspektion der Blockfelder und Tastensperren.</li>
+          <li><b>Prüfmaß „B"</b> — Abnahme-/Umbauprüfung der Blockfelder.</li>
+          <li><b>Prüfmaß „F"</b> — Abnahme-/Umbauprüfung und Inspektion der Dauerstromtastensperre mit mechanischer Ankerabfallüberwachung.</li>
+        </ul>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- CHECKLISTE -->
+  <section id="checkliste" class="view">
+    <h2>Checkliste — Relais prüfen (892.9328A06)</h2>
+    <p class="hint">Kernprüfung für Signalmelder-/Spiegelfeld-Relais in mechanischen und elektromechanischen Anlagen. Klick auf einen Schritt zum Abhaken.</p>
+
+    <div class="steps-group">
+      <h3>Bestückung &amp; Zulässigkeit</h3>
+      <div class="step" onclick="toggleStep(this)"><b>1.</b> Relais nach Rz S 2665.00.*, S 2666.00.* und S 3055.10.* bestückt?</div>
+      <div class="step" onclick="toggleStep(this)"><b>2.</b> Keine unzulässigen Änderungen an Kontakten durch Drehen, Verstellen des Ankerhubes o.ä. vorgenommen?</div>
+    </div>
+
+    <div class="steps-group">
+      <h3>Mechanische Prüfung Anker/Kontakte</h3>
+      <div class="step" onclick="toggleStep(this)"><b>3.</b> Schrauben für Ankerlager fest und gesichert?</div>
+      <div class="step" onclick="toggleStep(this)"><b>4.</b> Klebestifte/-bleche auf Ankerplatte, Ankerfedern und ggf. Steggewichte vorhanden?</div>
+      <div class="step" onclick="toggleStep(this)"><b>5.</b> Ankersteg liegt bei abgefallenem Anker auf der Einstell-Sechskantschraube auf?</div>
+      <div class="step" onclick="toggleStep(this)"><b>6.</b> Kontaktsteg hat fühlbares seitliches Spiel, berührt Kontaktklemme nicht die Isolierbuchse?</div>
+      <div class="step" onclick="toggleStep(this)"><b>7.</b> Kontaktstifte sitzen fest, liegen waagerecht und sind nicht verbogen?</div>
+      <div class="step" onclick="toggleStep(this)"><b>8.</b> Kontaktfedern liegen bei geöffneten Kontakten korrekt auf?</div>
+    </div>
+
+    <div class="steps-group">
+      <h3>Umgebung &amp; Wartung</h3>
+      <div class="step" onclick="toggleStep(this)"><b>9.</b> Lager der Übertragungsteile für Signalmelder/Spiegelfelder geölt (harz- und säurefreies Feinmechaniköl)?</div>
+    </div>
+  </section>
+
+  <!-- KENNZAHLEN -->
+  <section id="kennzahlen" class="view">
+    <h2>Kennzahlen &amp; Grenzwerte</h2>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Legende Merkblatt-Katalog</h3>
+      <table>
+        <tr><th>Spalte</th><th>Bedeutung</th></tr>
+        <tr><td>§28 / §29 / §30</td><td>Instandhaltungsfrist (Monate) je Arbeitsverantwortlichem/Meister LST/Wm — Absatz-Nr. nach Ril 892.0103</td></tr>
+        <tr><td>ALV / BezL</td><td>Frist bei "Arbeiten lassen vor Ort" bzw. Bezirksleiter (Absatz 40)</td></tr>
+        <tr><td>Abn./Umb.</td><td>Abnahme- bzw. Umbauprüfung (einmalig nach Montage/Instandsetzung)</td></tr>
+      </table>
+      <p class="hint">Hinweis: Beim Wechselstromblockfeld im Bahnhofsblock können die Fristen des Meisters LST verdoppelt werden gegenüber dem Streckenblock-Einsatz.</p>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Relaisblock — Isolationswiderstand</h3>
+      <table>
+        <tr><th>Prüfgröße</th><th>Grenzwert</th></tr>
+        <tr><td>Isolationswiderstand Relaisgestelle gegen Erde</td><td>≥ 250 kΩ</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Blockinduktoren — mechanische Prüfwerte</h3>
+      <table>
+        <tr><th>Prüfgröße</th><th>Wert</th></tr>
+        <tr><td>Druck der Stromschleifhebel (Hartbronze) auf Schleifring des Ankers</td><td>ca. 0,6 N</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Reine Prüfmaß-Formulare (ohne Katalog-Eintrag)</h3>
+      <p class="hint">Diese Vordrucke sind reine Feinjustage-/Maß-Nachweisformulare (kein Wm/Meister-LST-Prüfpunkt-Katalog) und daher hier als Referenzliste statt im Merkblatt-Katalog:</p>
+      <table>
+        <tr><th>Vordruck</th><th>Titel</th></tr>
+        <tr><td>892.0328V51</td><td>Inspektion der Blockfelder und Tastensperren mit Prüfmaß „C"</td></tr>
+        <tr><td>892.0328V52</td><td>Abnahme-/Umbauprüfung der Blockfelder mit Prüfmaß „B"</td></tr>
+        <tr><td>892.0328V53</td><td>Abnahme-/Umbauprüfung und Inspektion der Dauerstromtastensperre mit mechanischer Ankerabfallüberwachung mit Prüfmaß „F"</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <!-- KATALOG -->
+  <section id="katalog" class="view">
+    <h2>Merkblatt-Katalog — 892.9328 Anhang 28</h2>
+    <input id="mbSearch" type="text" placeholder="Suche nach Titel, Vordruck-Nr. oder Stichwort…" oninput="renderMbList()">
+    <div id="mbList" class="mb-list"></div>
+    <div id="mbDetail"></div>
+  </section>
+
+</main>
+
+<script>
+function toggleBranch(el){ el.parentElement.classList.toggle('open'); }
+function toggleStep(el){ el.classList.toggle('done'); }
+
+document.querySelectorAll('nav button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.view).classList.add('active');
+  });
+});
+
+const freqCols = ["28","29","30","alv"];
+const freqColsFull = {"28":"§28 (Mon.)","29":"§29 (Mon.)","30":"§30 (Mon.)","alv":"ALV/BezL (Mon.)"};
+
+const merkblaetter = [
+{
+  id:"A01", title:"Wechselstromblockfeld",
+  bemerkung:"Bei Verwendung im Bahnhofsblock können die Fristen des Meisters LST verdoppelt werden gegenüber Streckenblock.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen mit faserfreiem Lappen oder lederumwickeltem Holzstäbchen; blanke Eisenteile mit Uhrenöl-Lappen einreiben (Edelmetallauflage nicht beschädigen)", f:[12,12,12,null]},
+    {t:"Wechselstromblockfeld im Bahnhofsblock ölen (Bild 1)", f:[12,12,12,null]},
+    {t:"Wechselstromblockfeld im Streckenblock ölen (Bild 1)", f:[12,12,12,null]},
+    {t:"Befestigungs-/Sicherungsschrauben, Muttern, Stifte und Splinte eingebaut, funktionsfähig und in Ordnung?", f:[12,12,12,"X"]}
+  ]
+},
+{
+  id:"V02", title:"Gleichstromblockfeld",
+  bemerkung:"Funktional äquivalent zum Wechselstromblockfeld, andere Stromart.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen mit faserfreiem Lappen oder lederumwickeltem Holzstäbchen; blanke Eisenteile mit Uhrenöl-Lappen einreiben", f:[12,12,12,null]},
+    {t:"Gleichstromblockfeld nach Bild 1 ölen", f:[12,12,12,null]},
+    {t:"Befestigungs-/Sicherungsschrauben, Muttern, Stifte und Splinte eingebaut, funktionsfähig und in Ordnung?", f:[12,12,12,"X"]}
+  ]
+},
+{
+  id:"V03", title:"Anschalter",
+  bemerkung:"Stellt Abhängigkeit zwischen Stellwerks- und BÜ-Einrichtungen her.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen mit faserfreiem Lappen oder lederumwickeltem Holzstäbchen; blanke Eisenteile mit Uhrenöl-Lappen einreiben", f:[12,12,12,null]},
+    {t:"Anschalter ölen (Bild 1)", f:[12,12,12,null]},
+    {t:"Befestigungs-/Sicherungsschrauben, Muttern, Stifte, Splinte und Sicherheitssiegel eingebaut, funktionsfähig?", f:[12,12,12,"X"]}
+  ]
+},
+{
+  id:"V04", title:"Elektrische Tastensperren",
+  bemerkung:"Dauerstromtastensperre (mit Drehanker oder mechanischer Ankerabfallüberwachung) und Springtastensperre.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen mit faserfreiem Lappen oder lederumwickeltem Holzstäbchen; blanke Eisenteile mit Uhrenöl-Lappen einreiben", f:[12,12,12,null]},
+    {t:"Dauerstromtastensperre mit Drehanker ölen (Bild 1)", f:[12,12,12,null]},
+    {t:"Dauerstromtastensperre mit mechanischer Ankerabfallüberwachung ölen (Bild 2)", f:[12,12,12,null]},
+    {t:"Springtastensperre gemäß eigenem Abschnitt gewartet?", f:[12,12,12,null]}
+  ]
+},
+{
+  id:"V05", title:"Blockinduktoren",
+  bemerkung:"Handinduktor und Einankerumformer für Blockstrom.",
+  abnahme:true,
+  items:[
+    {t:"Lagerstellen für Anker (Handinduktor) ölen", f:[12,12,12,null]},
+    {t:"Auflageflächen des Schleifringes ölen", f:[12,12,12,null]},
+    {t:"Lagerstellen für Anker des Einankerumformers ölen", f:[12,12,12,null]},
+    {t:"Anker des Induktors schleift nicht an den Magnetlamellen?", f:[24,24,24,"X"]},
+    {t:"Gleitflächen des Schleifringes poliert?", f:[24,24,24,"X"]},
+    {t:"Stromschleifhebel aus Hartbronze liegen mit ca. 0,6 N Druck auf dem Schleifring des Ankers auf?", f:[12,12,12,"X"]}
+  ]
+},
+{
+  id:"A06", title:"Signalmelder, Spiegelfelder und Relais (Magnetschalter) in mech./elektromech. Anlagen",
+  bemerkung:"Siehe Checkliste-Tab für die vollständige Relais-Prüfung.",
+  abnahme:true,
+  items:[
+    {t:"Lager der Übertragungsteile für Signalmelder/Spiegelfelder ölen (harz- und säurefreies Feinmechaniköl)", f:[24,24,24,null]},
+    {t:"Relais nach Rz S 2665.00.*, S 2666.00.* und S 3055.10.* bestückt (Kontaktänderungen untersagt)?", f:[null,null,null,"X"]},
+    {t:"Schrauben für Ankerlager fest und gesichert?", f:[24,24,24,"X"]},
+    {t:"Klebestifte/-bleche auf Ankerplatte, Ankerfedern, Steggewichte vorhanden?", f:[24,24,24,"X"]},
+    {t:"Ankersteg liegt bei abgefallenem Anker auf Einstell-Sechskantschraube auf?", f:[24,24,24,"X"]},
+    {t:"Kontaktsteg hat fühlbares seitliches Spiel, keine Berührung Isolierbuchse?", f:[24,24,24,"X"]},
+    {t:"Kontaktstifte fest, waagerecht, nicht verbogen?", f:[24,24,24,"X"]},
+    {t:"Kontaktfedern liegen bei geöffneten Kontakten korrekt auf?", f:[24,24,24,"X"]}
+  ]
+},
+{
+  id:"V07", title:"Schlüsseltaste, Schlüsselschalter mit und ohne Zählwerk",
+  bemerkung:"Schlüsseltaste kehrt nach Loslassen zurück, Schlüsselschalter bleibt in Stellung.",
+  abnahme:true,
+  items:[
+    {t:"Lager- und Übertragungsteile ölen", f:[24,24,24,null]},
+    {t:"Schlüsseltaste: Schlüssel und gesteuerte Kontakte kehren nach Loslassen in Grundstellung zurück?", f:[24,24,24,"X"]},
+    {t:"Schlüsselschalter: Schlüssel und Kontakte bleiben nach Loslassen in umgelegter Stellung?", f:[24,24,24,"X"]},
+    {t:"Schlüssel und Ersatzschlüssel lassen sich leicht einführen und schließen?", f:[24,24,24,"X"]},
+    {t:"Zählwerk (falls vorhanden): zählt vor Kontaktschluss, Zählerhebel hat Spiel in Endstellungen, schlägt nicht am inneren Anschlag an?", f:[24,24,24,"X"]}
+  ]
+},
+{
+  id:"A08", title:"Relaisblock",
+  bemerkung:"Gruppengestell mit mehreren Relais. Isolationswiderstand-Grenzwert siehe Kennzahlen-Tab.",
+  abnahme:true,
+  items:[
+    {t:"Teile im Gestell und Gruppengehäuse außen reinigen", f:[24,24,24,null]},
+    {t:"Gruppenabdeckglas innen und außen reinigen", f:[24,24,24,null]},
+    {t:"Gruppengehäuse sauber und unbeschädigt?", f:[24,24,24,"X"]},
+    {t:"Allgemeiner Zustand der Relais in Ordnung (fester Sitz, Lockerungsschutz, Kontaktabnutzung, Schmorstellen, Abdrückfedern)?", f:[12,12,24,"X"]},
+    {t:"Alle Klemmstellen und Schraubverbindungen fest angezogen?", f:[12,12,24,"X"]},
+    {t:"Meldelampen in Ordnung?", f:[12,12,24,"X"]},
+    {t:"Gruppen gemäß Besetzungsplan gekennzeichnet, Planunterlagen vollständig und aktuell?", f:[null,null,null,"X"]},
+    {t:"Isolationswiderstand der Relaisgestelle gegen Erde mind. 250 kΩ?", f:[24,24,24,"X"]}
+  ]
+}
+];
+
+function renderMbList(){
+  const q = document.getElementById('mbSearch').value.toLowerCase();
+  const list = document.getElementById('mbList');
+  list.innerHTML = '';
+  merkblaetter.filter(m => (m.id+m.title+m.bemerkung).toLowerCase().includes(q)).forEach(m=>{
+    const div = document.createElement('div');
+    div.className = 'mb-item';
+    div.innerHTML = '<div class="mid">892.9328'+m.id+'</div><div class="mtitle">'+m.title+'</div>';
+    div.onclick = ()=>renderMbDetail(m);
+    list.appendChild(div);
+  });
+}
+
+function renderMbDetail(m){
+  let html = '<div class="mb-detail"><button class="close-detail" onclick="document.getElementById(\'mbDetail\').innerHTML=\'\'">✕</button>';
+  html += '<h3 style="margin-top:0;">892.9328'+m.id+' — '+m.title+'</h3>';
+  html += '<p class="hint">'+m.bemerkung+'</p>';
+  html += '<table><tr><th>Lfd.</th><th>Tätigkeit</th>';
+  freqCols.forEach(c=>html += '<th>'+freqColsFull[c]+'</th>');
+  html += '<th class="mb-mark">Abn./Umb.</th></tr>';
+  m.items.forEach((it,idx)=>{
+    html += '<tr><td>'+(idx+1)+'</td><td>'+it.t+'</td>';
+    it.f.forEach(v=>html += '<td style="text-align:center;">'+(v===null?'–':v)+'</td>');
+    html += '<td class="mb-mark'+(it.f[3]==="X"?' on':'')+'">'+(it.f[3]==="X"?'✓':'–')+'</td></tr>';
+  });
+  html += '</table></div>';
+  document.getElementById('mbDetail').innerHTML = html;
+}
+
+renderMbList();
+</script>
+
+</body>
+</html>

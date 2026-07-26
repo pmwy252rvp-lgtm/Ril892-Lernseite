@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Ril 892 – Gleisfreimeldeeinrichtungen</title>
+<style>
+  :root{
+    --bg:#0f1720; --panel:#182432; --panel2:#1f2e40;
+    --accent:#e2001a; --accent2:#ff6b6b; --text:#e8edf3; --muted:#9fb0c3;
+    --ok:#2ecc71; --warn:#f4b400; --line:#33465c;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);}
+  header{background:linear-gradient(135deg,#1a2636,#0f1720);padding:20px 28px;border-bottom:3px solid var(--accent);}
+  header a.back{color:var(--accent2);font-size:12px;text-decoration:none;}
+  header h1{margin:6px 0 0;font-size:22px;}
+  header p{margin:4px 0 0;color:var(--muted);font-size:13px;}
+  nav{display:flex;gap:6px;flex-wrap:wrap;background:var(--panel);padding:10px 28px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10;}
+  nav button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer;}
+  nav button.active{background:var(--accent);border-color:var(--accent);}
+  main{padding:22px 28px 60px;max-width:1100px;margin:0 auto;}
+  .view{display:none;}
+  .view.active{display:block;}
+  h2{border-left:4px solid var(--accent);padding-left:10px;}
+  h3{color:var(--accent2);font-size:15px;margin-top:26px;}
+  .hint{color:var(--muted);font-size:13px;}
+  /* Mindmap */
+  .branch{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:10px;overflow:hidden;}
+  .branch-head{padding:12px 16px;cursor:pointer;font-weight:600;display:flex;justify-content:space-between;align-items:center;}
+  .branch-head:hover{background:var(--panel2);}
+  .branch-body{display:none;padding:0 16px 14px;color:var(--muted);font-size:13.5px;line-height:1.6;}
+  .branch.open .branch-body{display:block;}
+  .branch.open .arrow{transform:rotate(90deg);}
+  .arrow{transition:transform .15s;color:var(--accent);}
+  .branch-body ul{margin:6px 0;padding-left:18px;}
+  .branch-body li{margin-bottom:4px;}
+  .tag{display:inline-block;background:var(--panel2);color:var(--accent2);font-size:11px;padding:1px 7px;border-radius:8px;margin-right:5px;}
+  /* Checkliste */
+  .step{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:10px 14px;margin-bottom:8px;cursor:pointer;font-size:13.5px;}
+  .step.done{border-left-color:var(--ok);opacity:.6;text-decoration:line-through;}
+  .step b{color:var(--accent2);text-decoration:none;display:inline;}
+  .step.done b{color:var(--ok);}
+  .steps-group{margin-top:18px;}
+  /* Kennzahlen tables */
+  table{width:100%;border-collapse:collapse;margin:10px 0 20px;font-size:13px;}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;}
+  th{background:var(--panel2);color:var(--accent2);}
+  tr:nth-child(even){background:#151f2b;}
+  .kbox{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin-bottom:18px;}
+  /* Merkblatt-Katalog */
+  #mbSearch{width:100%;padding:10px 14px;font-size:14px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);margin-bottom:14px;}
+  .mb-list{display:grid;gap:8px;margin-bottom:20px;}
+  .mb-item{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer;}
+  .mb-item:hover{border-color:var(--accent);}
+  .mb-item .mid{color:var(--accent2);font-size:11px;}
+  .mb-item .mtitle{font-weight:600;font-size:14px;}
+  .mb-detail{background:var(--panel);border:1px solid var(--accent);border-radius:10px;padding:16px 20px;}
+  .mb-mark{text-align:center;width:70px;}
+  .mb-mark.on{color:var(--ok);font-weight:700;}
+  .close-detail{float:right;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:4px 10px;cursor:pointer;}
+</style>
+</head>
+<body>
+<div id="pwGate" style="position:fixed;inset:0;background:#0f1720;color:#e8edf3;display:flex;align-items:center;justify-content:center;z-index:99999;font-family:'Segoe UI',Arial,sans-serif;">
+  <div style="background:#182432;border:1px solid #33465c;border-radius:12px;padding:28px 32px;max-width:320px;width:90%;text-align:center;">
+    <h2 style="margin:0 0 14px;font-size:17px;">Zugang geschützt</h2>
+    <input id="pwInput" type="password" placeholder="Passwort" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid #33465c;background:#1f2e40;color:#e8edf3;font-size:14px;margin-bottom:10px;box-sizing:border-box;" onkeydown="if(event.key==='Enter')checkPw()">
+    <button onclick="checkPw()" style="width:100%;padding:10px;border-radius:8px;border:none;background:#e2001a;color:#fff;font-size:14px;cursor:pointer;">Öffnen</button>
+    <p id="pwError" style="color:#ff6b6b;font-size:12px;margin:10px 0 0;display:none;">Falsches Passwort.</p>
+  </div>
+</div>
+<script>
+(function(){
+  var ok = localStorage.getItem('ril892auth') === 'ok';
+  if(ok){
+    var g=document.getElementById('pwGate');
+    if(g) g.style.display='none';
+  }
+  window.checkPw = function(){
+    var v = document.getElementById('pwInput').value;
+    if(v === '1234'){
+      localStorage.setItem('ril892auth','ok');
+      document.getElementById('pwGate').style.display='none';
+    } else {
+      document.getElementById('pwError').style.display='block';
+    }
+  };
+})();
+</script>
+
+
+<header>
+  <a class="back" href="ril892_zentrum.html">← Zurück zum Hub</a>
+  <h1>Ril 892 — Gleisfreimeldeeinrichtungen</h1>
+  <p>892.9105 Grundsätze (Achszähleinrichtungen &amp; niederfrequente Gleisstromkreise) + 892.9305 Anhang 5 Merk-/Messblätter.</p>
+</header>
+
+<nav>
+  <button class="active" data-view="mindmap">Mindmap Grundsätze</button>
+  <button data-view="checkliste">Checkliste: Gleisisolierung messen</button>
+  <button data-view="kennzahlen">Kennzahlen &amp; Zuständigkeiten</button>
+  <button data-view="katalog">Merkblätter (892.9305)</button>
+</nav>
+
+<main>
+
+  <!-- MINDMAP -->
+  <section id="mindmap" class="view active">
+    <h2>Mindmap — Grundsätze 892.9105</h2>
+    <p class="hint">Klick auf einen Ast zum Auf-/Zuklappen. Struktur folgt den zwei Technikfamilien der Baugruppe: Achszähleinrichtungen (§1–§5) und niederfrequente Gleisstromkreise (§11–§16).</p>
+
+    <div class="branch open">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>1. Achszähleinrichtungen — §1 Allgemeines</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <p>Geltungsbereich: Schienenkontakte (Sk), Gleisanschlussgehäuse (GAG/EAK), Verbindungskabel, Innenanlage (Az-Gestell), Übertragungseinrichtungen.</p>
+        <ul>
+          <li>Bauarten: SEL (Sk11, Zp30-Familie), Siemens, Frauscher (ACS2000, RSR122/123).</li>
+          <li>Arbeiten anderer Fachdienste (Fahrbahn, E-Technik) siehe Ril 892.0105 Anhang 1 — Zuständigkeits-Abgrenzung.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>2. §2 Anforderungen an den Einbauort</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>Beeinflussende Eisenteile:</b> Abstand 3–5 Schwellenfächer zu Weichen/Kreuzungen einhalten.</li>
+          <li><b>Elektrischer Schutzraum:</b> mind. 600 mm Abstand zu Erdungsleitungen/Vermaschungen.</li>
+          <li><b>Riffel:</b> 10 m Riffelfreiheit vor/hinter dem Schienenkontakt.</li>
+          <li><b>Walzzeichen:</b> kein Walzzeichen am Schienensteg im Anbaubereich (sonst abschleifen).</li>
+          <li><b>Stahlschwellen:</b> immer 10 m Abstand zum Sk einhalten (magnetische Kurzschlusswindungen vermeiden).</li>
+          <li><b>Nachbarabstände Sk/Isolierstoß/Schienenstoß:</b> Tabellen 1–3 der Grundsätze, je nach Bauform gestaffelt (1 m / 4 m / 4,5 m).</li>
+          <li><b>Bahnrückstrom/Isolierstoß:</b> bei Neuanlagen 20 m Mindestabstand.</li>
+          <li><b>Einbauort:</b> rechts in Fahrtrichtung/Kilometrierung, Sk 1+2 um 150 mm ± 3 mm versetzt.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>3. §3–§5 Montage &amp; Instandhaltung Achszähler</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>§3 Montage Außenanlage:</b> Einbauhöhe/Bohrmaß „a“ nach Bohrvorrichtung, Sendekopf darf Schienenkopf nicht berühren/überragen.</li>
+          <li><b>§4 Montage Übertragungsweg:</b> Anschlusskabel mit Schutzschlauch, dicht gegen Wassereintritt, Kabelschirm ohne Verbindung zum EAK-Gehäuse.</li>
+          <li><b>§5 Instandhaltung:</b> Fristen nach Ril 892.0103 Absatz 28/29/30 (Arbeitsverantwortlicher), ALV-Kennzeichnung, Abnahme-/Umbauprüfung.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>4. §11–§13 Niederfrequente Gleisstromkreise — Grundlagen</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>§11 Allgemeines:</b> Bauform Siemens (42/50/100 Hz), SEL/WSSB (50/100 Hz) — Wirkprinzip: Isolierter Gleisabschnitt als Stromkreis, Fahrzeugachse überbrückt Ein-/Ausspeiseseite.</li>
+          <li><b>§12 Wirkprinzip &amp; Arbeiten im Bereich isolierter Gleisabschnitte:</b> Arbeitsbuch führen, Kurzschluss-/Trennstellen dokumentieren.</li>
+          <li><b>§13 Beeinflussung:</b> Erdung nach DS997.02, Schutz vor Fremdspannung/Bahnrückstrom.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>5. §14–§16 Montage &amp; Instandhaltung Gleisstromkreise</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>§14 Montage der Gleisisolierung:</b> Isolierstöße, Schienenverbinder, Anschlussseile — Längswiderstand ≤ 0,5 Ω/km, Isolationswiderstand ≥ 1,5 Ω×km (siehe Kennzahlen-Tab für Messverfahren).</li>
+          <li><b>§15 Montage signaltechnischer Einrichtungen:</b> Gleisanschlussgehäuse-Bestückung nach Rückstrombelastung (Bild 3), Beschaltung, Drosseln.</li>
+          <li><b>§16 Einstellen &amp; Instandhaltung:</b> Prüfgeräte, dezentrale/zentrale Instandsetzung, Fristen wie oben.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>Anlage 1 — Zuständigkeits-Matrix (siehe Kennzahlen-Tab)</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <p>NNT4/LST vs. NNT3/Fahrbahn vs. NNT5/Elektrotechnik — wer ist für welches der 12 Bauteile (Sk, GAG, Kabel, Isolierstoß, Erdung, Innenanlage …) verantwortlich? Volle Tabelle im Kennzahlen-Tab.</p>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- CHECKLISTE -->
+  <section id="checkliste" class="view">
+    <h2>Checkliste — Gleisisolierung messen (§14)</h2>
+    <p class="hint">Kernprüfung der niederfrequenten Gleisstromkreise: Längswiderstand und Isolationswiderstand des isolierten Gleisabschnitts. Klick auf einen Schritt zum Abhaken.</p>
+
+    <div class="steps-group">
+      <h3>Vorbereitung</h3>
+      <div class="step" onclick="toggleStep(this)"><b>1.</b> Arbeitsschutz: Gleisabschnitt gemäß Arbeitsbuch als spannungsfrei/gesichert dokumentieren, Zugmeldung beachten.</div>
+      <div class="step" onclick="toggleStep(this)"><b>2.</b> Prüfgerät (Ril-freigegeben) auf gültige Kalibrierung/Eichung prüfen.</div>
+      <div class="step" onclick="toggleStep(this)"><b>3.</b> Sichtprüfung Isolierstöße: keine Gratbildung, Unterstopfung der Nachbarschwellen i.O.</div>
+    </div>
+
+    <div class="steps-group">
+      <h3>Längswiderstand messen (Grenzwert ≤ 0,5 Ω/km)</h3>
+      <div class="step" onclick="toggleStep(this)"><b>4.</b> Messpunkte an beiden Enden des Gleisabschnitts anschließen (Schienenverbinder/Anschlussseile).</div>
+      <div class="step" onclick="toggleStep(this)"><b>5.</b> Widerstand über die gesamte Gleiskreislänge messen, auf km umrechnen.</div>
+      <div class="step" onclick="toggleStep(this)"><b>6.</b> Ergebnis mit Grenzwert vergleichen; bei Überschreitung Verbinder/Anschlussseile auf Übergangswiderstand prüfen.</div>
+    </div>
+
+    <div class="steps-group">
+      <h3>Isolationswiderstand messen (Grenzwert ≥ 1,5 Ω×km)</h3>
+      <div class="step" onclick="toggleStep(this)"><b>7.</b> Messung zwischen den beiden isolierten Schienensträngen des Gleisabschnitts.</div>
+      <div class="step" onclick="toggleStep(this)"><b>8.</b> Feuchtigkeit/Verschmutzung der Isolierstöße als Fehlerursache ausschließen (Messung bei Trockenheit wiederholen, falls Grenzwert unterschritten).</div>
+      <div class="step" onclick="toggleStep(this)"><b>9.</b> Ergebnis mit Grenzwert vergleichen; bei Unterschreitung Isolierstoß/Schwellenbereich instandsetzen.</div>
+    </div>
+
+    <div class="steps-group">
+      <h3>Abschluss</h3>
+      <div class="step" onclick="toggleStep(this)"><b>10.</b> Erdungen der Gleisanschlusskästen prüfen (Überspannungssicherung bei Gleiskreis &gt;300 m ein- und ausspeiseseitig).</div>
+      <div class="step" onclick="toggleStep(this)"><b>11.</b> Messblatt ausfüllen, bewerten und Ergebnis dokumentieren (Vordruck je Bauform).</div>
+      <div class="step" onclick="toggleStep(this)"><b>12.</b> Gleisstromkreis nach Instandsetzung neu einstellen und Funktionsprüfung durchführen (§16).</div>
+    </div>
+  </section>
+
+  <!-- KENNZAHLEN -->
+  <section id="kennzahlen" class="view">
+    <h2>Kennzahlen &amp; Referenzwerte</h2>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Legende Merkblatt-Katalog</h3>
+      <table>
+        <tr><th>Spalte</th><th>Bedeutung</th></tr>
+        <tr><td>§28 / §29 / §30</td><td>Instandhaltungsfrist (Monate) je nach Arbeitsverantwortlichem — Absatz-Nr. nach Ril 892.0103</td></tr>
+        <tr><td>ALV</td><td>Frist bei "Arbeiten lassen vor Ort" (Absatz 40)</td></tr>
+        <tr><td>Abn./Umb.</td><td>Abnahme- bzw. Umbauprüfung (einmalig nach Montage/Instandsetzung)</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Grenzwerte Gleisisolierung (§14)</h3>
+      <table>
+        <tr><th>Prüfgröße</th><th>Grenzwert</th></tr>
+        <tr><td>Längswiderstand Gleiskreis</td><td>≤ 0,5 Ω/km</td></tr>
+        <tr><td>Isolationswiderstand Gleiskreis</td><td>≥ 1,5 Ω×km</td></tr>
+      </table>
+      <p class="hint">Sicherungstechnische Grundwerte je nach Anlagentyp (Prüfblatt Gleisstromkreise WSSB, 892.9305V80) — der konkrete Wert wird pro Gleisstromkreis projektiert:</p>
+      <table>
+        <tr><th>Größe</th><th>mögliche Klassen</th></tr>
+        <tr><td>Minimaler kilometrischer Isolationswiderstand R'b (Bettungswiderstand)</td><td>1 / 1,5 / 2 / 2,5 Ω×km</td></tr>
+        <tr><td>Maximaler Achsnebenschlusswiderstand R<sub>Amax</sub></td><td>0,06 Ω oder 0,4 Ω</td></tr>
+        <tr><td>Gleisstromkreisspeisefrequenz</td><td>0 Hz (Gleichstrom) / 42 Hz / 50 Hz / 100 Hz</td></tr>
+        <tr><td>Isolierung</td><td>ein- oder zweischienig, jeweils auch umschaltbar</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Elektrische Messwerte Zählpunkte Sk11 / Zp30 / Zp30S (Messblätter V52/V59/V61/V62)</h3>
+      <table>
+        <tr><th>Messgröße</th><th>Sollbereich</th></tr>
+        <tr><td>Versorgungsspannung Zp (Zp30/Zp30S)</td><td>55 – 115 V DC</td></tr>
+        <tr><td>Stabil. Versorgungsspg. 24 V (S/E 1, S/E 2)</td><td>22 – 26 V DC</td></tr>
+        <tr><td>Referenzspannung REF 1/REF 2</td><td>15 – 21 mV DC</td></tr>
+        <tr><td>Mittenspannung 5 V (S/E 1, S/E 2)</td><td>4,5 – 5,5 V DC</td></tr>
+        <tr><td>Empfangsspannung MESSAB (ohne Absenkung)</td><td>+50 … +1000 mV DC</td></tr>
+        <tr><td>Empfangsspannung MESSAB (40 mm Absenkung)</td><td>−50 … −1000 mV DC</td></tr>
+        <tr><td>Radimpuls / Überwachung (ohne Absenkung)</td><td>9 – 11 V DC</td></tr>
+        <tr><td>Radimpuls / Überwachung (abgesenkt)</td><td>&lt; 100 mV DC</td></tr>
+        <tr><td>Leitungs-Summenpegel (Sk11)</td><td>650 – 750 mV</td></tr>
+        <tr><td>Sk11 Versorgungsspannung AL 3/5–3/6</td><td>60 – 72 V DC</td></tr>
+        <tr><td>Sk11 geregelte Spannung Bu Ug / Br 1</td><td>48 – 54 V DC</td></tr>
+        <tr><td>Sk11 Generatorspannung U<sub>Gen</sub> (unbelastet)</td><td>≥ 75 V</td></tr>
+        <tr><td>Sk11 Generatorspannung (belastet, schienentemperaturabhängig)</td><td>≥ 0,8 × U<sub>Gen</sub></td></tr>
+        <tr><td>Sk11 Ausgangsspannung Sk1/Sk2</td><td>ca. 500 mV</td></tr>
+        <tr><td>Widerstandsverhältnis S/E-A(K)+Sk30</td><td>17 – 24 (Sk30) / 20 – 35 (Sk30H)</td></tr>
+        <tr><td>Widerstandsverhältnis S/E+Sk30</td><td>33 – 47 (Sk30) / 40 – 64 (Sk30H)</td></tr>
+        <tr><td>Zulässige Abweichung PEGUE zu MESSAB (Inspektion)</td><td>± 10 % vom Idealwert</td></tr>
+        <tr><td>Absenklehre-Eintauchtiefe für abgesenkte Messwerte</td><td>40 mm</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Innenanlage Az S 70 — Spannung &amp; Sendefrequenzen (Messblatt V57)</h3>
+      <table>
+        <tr><th>Messgröße</th><th>Sollbereich</th></tr>
+        <tr><td>Versorgungsspannung U<sub>B</sub></td><td>Einstellwert 12,275 – 12,525 V; Betriebswert 12,1 – 12,7 V (Nennwert 12,4 V)</td></tr>
+        <tr><td>Sendefrequenz F1/3/5/7 — Außenanlage ZP 70</td><td>3,85 kHz ± 100 Hz</td></tr>
+        <tr><td>Sendefrequenz F2/4/6/8 — Außenanlage ZP 70</td><td>6,73 kHz ± 200 Hz</td></tr>
+        <tr><td>Sendefrequenz F1/3/5/7 — Außenanlage ZP 43 E / ZP D 43</td><td>3,60 kHz ± 50 Hz</td></tr>
+        <tr><td>Sendefrequenz F2/4/6/8 — Außenanlage ZP 43 E / ZP D 43</td><td>6,52 kHz ± 100 Hz</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Frauscher-Komponenten — Toleranzen (Messblätter V90, RSR122/123)</h3>
+      <table>
+        <tr><th>Messgröße</th><th>Sollwert</th><th>Zulässiger Bereich</th></tr>
+        <tr><td>Abgleichspannung ACS2000 System 1/2 (an EIB-OK)</td><td>500 mV</td><td>475 – 525 mV</td></tr>
+        <tr><td>Abgleichspannung RSR122/RSR123 System 1/2</td><td>500 mV</td><td>475 – 525 mV</td></tr>
+        <tr><td>RSR122 Maß A (Sensorabstand zur Schiene)</td><td>–</td><td>40 – 45 mm</td></tr>
+        <tr><td>RSR122 Maß B</td><td>–</td><td>0 – 8 mm</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Ferngespeiste Tonfrequenz-Gleisstromkreise FTGS — Fremdspannungs-Grenzen (Messblatt V71)</h3>
+      <table>
+        <tr><th>Typ</th><th>Zulässige Fremdspannung (bezogen auf Freispannung)</th></tr>
+        <tr><td>Typ 917</td><td>≤ 10 %</td></tr>
+        <tr><td>Typ 46</td><td>≤ 15 %</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Mindestabstände Schienenkontakt / Isolierstoß (§2, Tabellen 1–3)</h3>
+      <table>
+        <tr><th>Bezug</th><th>Abstand</th></tr>
+        <tr><td>Zu Stahlschwellen</td><td>10 m (immer)</td></tr>
+        <tr><td>Zu Schienenstoß (geschweißt/gelascht) / Isolierstoß</td><td>1 m (ca. 2 Schwellenfächer)</td></tr>
+        <tr><td>Zwei Sk untereinander</td><td>≥ 4 m (bei 1–4 m: Generatoren synchronisieren)</td></tr>
+        <tr><td>Zu Isolierstoß bei elektrifizierten Strecken</td><td>4,5 m</td></tr>
+        <tr><td>Bahnrückstrom/Isolierstoß bei Neuanlagen</td><td>20 m</td></tr>
+        <tr><td>Frauscher-Radsensor zu Nachbarsensor/Isolier-/Schweißstoß/Fremdhersteller-Zählpunkt</td><td>≥ 0,6 m</td></tr>
+        <tr><td>Sk 1/2 Versatz in Fahrtrichtung</td><td>150 mm ± 3 mm</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Zuständigkeits-Matrix (Grundsätze Anlage 1, Auszug)</h3>
+      <p class="hint">NNT4 = LST, NNT3 = Fahrbahn, NNT5 = Elektrotechnik. Vollständige Matrix in der Grundsätze-PDF (892.9105).</p>
+      <table>
+        <tr><th>Bauteil</th><th>Zuständig</th></tr>
+        <tr><td>Schienenkontakt (Sk), GAG/EAK, Kabel, Innenanlage</td><td>NNT4 / LST</td></tr>
+        <tr><td>Isolierstoß, Schienenverbinder, Anschlussseile (mechanisch)</td><td>NNT3 / Fahrbahn</td></tr>
+        <tr><td>Erdung, Blitzschutz, Überspannungssicherung</td><td>NNT5 / Elektrotechnik (in Abstimmung mit LST)</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Reine Messblätter (Formulare ohne Katalog-Eintrag)</h3>
+      <p class="hint">Diese Vordrucke sind reine Soll/Ist-Messformulare (kein Wm/Sig/BezL-Prüfpunkt-Katalog) und daher hier als Referenzliste statt im Merkblatt-Katalog:</p>
+      <table>
+        <tr><th>Vordruck</th><th>Titel</th></tr>
+        <tr><td>V51/V52/V58/V59/V66/V69</td><td>Messblätter Zp30/Zp30S/Zp30C/Zp30C-NT/Zp30H/Zp30K</td></tr>
+        <tr><td>V53/V57/V60/V63/V64/V67/V68</td><td>Messblätter Innenanlagen (AzL70-Familie, AzS70, AzL65, AzS350, AzS350U, AzSM(E)(PB), AzL90M-3)</td></tr>
+        <tr><td>V54/V55/V56</td><td>Messblätter Achszählpunkte ZP70 M/E, ZP43 E, ZP43 M</td></tr>
+        <tr><td>V61/V62</td><td>Messblätter Sk11 Zwei-/Vierdrahtschaltung</td></tr>
+        <tr><td>V70/V71</td><td>Messblätter ferngespeiste Tonfrequenz-Gleisstromkreise (FTGS)</td></tr>
+        <tr><td>V72/V73</td><td>entfällt</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <!-- KATALOG -->
+  <section id="katalog" class="view">
+    <h2>Merkblatt-Katalog — 892.9305 Anhang 5</h2>
+    <input id="mbSearch" type="text" placeholder="Suche nach Titel, Vordruck-Nr. oder Stichwort…" oninput="renderMbList()">
+    <div id="mbList" class="mb-list"></div>
+    <div id="mbDetail"></div>
+  </section>
+
+</main>
+
+<script>
+function toggleBranch(el){ el.parentElement.classList.toggle('open'); }
+function toggleStep(el){ el.classList.toggle('done'); }
+
+document.querySelectorAll('nav button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.view).classList.add('active');
+  });
+});
+
+const freqCols = ["28","29","30","alv"];
+const freqColsFull = {"28":"§28 (Mon.)","29":"§29 (Mon.)","30":"§30 (Mon.)","alv":"ALV (Mon.)"};
+
+const merkblaetter = [
+{
+  id:"A01", title:"Achszählpunkte mit Schienenkontakt Sk 11 (Zwei-/Vierdrahtschaltung)",
+  bemerkung:"Grundtechnik: Schienenkontakt Sk11 mit Gleisanschlussgehäuse (GAG/EAK), Basis für Zp30-Innenanlagen.",
+  abnahme:true,
+  items:[
+    {t:"Gleisanschlussgehäuse (GAG/EAK) und Schienenkontakt reinigen bei Bedarf", f:[12,12,24,null]},
+    {t:"Dichtungsgummi sowie Schrauben am EAK-Deckel fetten (Hirschtalg) bei Bedarf", f:[12,12,12,null]},
+    {t:"Einbau gemäß freigegebenen Planunterlagen richtig erfolgt (km, Gleisseite, Einbauort EAK)?", f:[null,null,null,null]},
+    {t:"Abstand zu weiteren Sk mindestens 4 m? (bei 1–4 m: Generatoren synchronisieren)", f:[null,null,null,null]},
+    {t:"Einbauort ohne magnetische Kurzschlusswindungen (kein Kontakt Schiene/Stahlschwelle)?", f:[null,null,null,null]},
+    {t:"Abstand 1 m zu Schienenstoß (geschweißt/gelascht) bzw. Isolierstoß eingehalten?", f:[null,null,null,null]},
+    {t:"Kein Walzzeichen am Schienensteg im Anbaubereich (sonst abgeschliffen)?", f:[null,null,null,null]},
+    {t:"Sk 1 und 2 in Fahrtrichtung um 150 mm ± 3 mm versetzt, erstbefahrener Sk an rechter Schiene?", f:[null,null,null,null]},
+    {t:"Bohrmaß „a“ eingehalten, fester Sitz (2 Monate nach Einbau Anzugsmomente prüfen)?", f:[12,12,12,null]},
+    {t:"Sendekopf berührt Schienenkopf nicht und ragt nicht über Schienenoberkante hinaus", f:[12,12,12,"X"]},
+    {t:"Keine Riffelbildung 10 m vor/hinter dem Sk", f:[6,6,6,null]},
+    {t:"Anschlusskabel mit Schutzschlauch richtig verlegt, unbeschädigt, befestigt", f:[12,12,12,null]},
+    {t:"Schlauchenden am Sk so verlegt, dass kein Wasser eindringen kann", f:[12,12,12,null]},
+    {t:"EAK: Beschriftung plausibel/lesbar, Erdung am Gehäuse vorhanden, unbeschädigt, fest", f:[12,12,12,null]},
+    {t:"EAK ohne Beschädigungen, Dichtungen unbeschädigt, Innenraum trocken", f:[6,2,6,null]},
+    {t:"Kabel richtig eingeführt, Blindeinführungen abgedichtet, keine Verbindung Kabelschirm/EAK", f:[12,12,12,null]}
+  ]
+},
+{
+  id:"A02", title:"Zählpunkte Zp30 mit EAK30 und Sk30/Sk30H, Zp30S mit EAK30S",
+  bemerkung:"Basiert auf Firmenunterlagen AWR 82700 33090 (Zp30/Zp30S) + Ril 892.9105.",
+  abnahme:true,
+  items:[
+    {t:"Gleisanschlussgehäuse (GAG) und Sk reinigen", f:[24,24,24,null]},
+    {t:"Dichtungsgummi sowie Schrauben im GAG-Deckel fetten", f:[24,24,24,null]},
+    {t:"Nur bei Zp30 mit Leitungsanpassung 58222 07051: Schraubklemmen am Zählpunkt prüfen/nachziehen", f:[12,12,12,"X"]},
+    {t:"Zählpunkt innerhalb der letzten 12 Monate befahren? Sonst Fahrt organisieren oder Zählung mit Absenklehre", f:[12,12,12,"X"]},
+    {t:"Vor Inspektion Zp30/Zp30S: Inspektion zugehöriger Innenanlage AzL70-30/AzL70-30S/Az65SEL wenn möglich vorziehen", f:[null,null,null,null]},
+    {t:"Messblatt (V52/V59) zusätzlich zu Fristen §28–30 nach Montage-/Instandsetzungsmaßnahmen ausfüllen und bewerten", f:[6,6,6,"X"]},
+    {t:"GAG: Beschriftungen plausibel/lesbar, Dichtungen unbeschädigt, Innenraum trocken", f:[24,24,24,"X"]},
+    {t:"Anschlussleitungen bei 2-Draht-Übertragung korrekt beschaltet", f:[null,null,null,null]},
+    {t:"Sichtprüfung Kabel/Verkabelung: unbeschädigt, fest, Schutzschlauch dicht", f:[12,12,12,null]},
+    {t:"Kein Walzzeichen, keine Riffelbildung, Bohrmaß und Sitz wie bei Sk11", f:[12,12,12,null]}
+  ]
+},
+{
+  id:"A03", title:"Innenanlagen Az65SEL mit Zählpunkten Sk11 und Zp30",
+  bemerkung:"* aktuellste Bekanntgabe (B77, 23.03.2026).",
+  abnahme:true,
+  items:[
+    {t:"Gestellbesetzung stimmt mit Gestellbesetzungsplan überein?", f:[null,null,null,null]},
+    {t:"Besetzung der Baugruppenträger stimmt mit Besetzungsplan überein?", f:[null,null,null,null]},
+    {t:"60-V-Versorgungsleitung direkt von Stromversorgung zum Az-Gestell verlegt?", f:[null,null,null,null]},
+    {t:"Richtige Gestellkopf- und Ebenen-Sicherungen eingesetzt?", f:[null,null,null,null]},
+    {t:"Anschlussklemmen im Gestellkopf fest angezogen?", f:[24,24,24,null]},
+    {t:"Drahtenden auf Lötleisten (Rückseite Baugruppenträger, Leisten G/F/E/C/N) sauber verlötet?", f:[null,null,null,null]},
+    {t:"Schirme der Innenraumkabel/Kabelendgestell über 120 kΩ-Widerstand mit Minuspol Stellwerksbatterie verbunden?", f:[null,null,null,null]},
+    {t:"Kabelschirme zwischen AS2 und FrMKtr über 120 kΩ mit Anschluss C31 der EAA verbunden?", f:[null,null,null,null]},
+    {t:"Zp-Signalleitungen getrennt verlegt von Stromversorgungsleitung und Verbindungsleitungen?", f:[null,null,null,null]},
+    {t:"Diagnosespeicher der Az-Auswertung vor Inspektion ausgelesen und bewertet?", f:[null,null,null,null]}
+  ]
+},
+{
+  id:"A04", title:"Zählpunkte Zp30C mit EAK30C, Zp30C-NT mit EAK30C-NT (Sk30/Sk30H)",
+  bemerkung:"Basiert auf AWR 82700 33415 (Zp30C) bzw. 3CR-01810-AAAD-RJAFC (Zp30C-NT).",
+  abnahme:true,
+  items:[
+    {t:"GAG und Sk reinigen", f:[24,24,24,null]},
+    {t:"Dichtungsgummi sowie Schrauben im GAG-Deckel fetten", f:[24,24,24,null]},
+    {t:"Vor Inspektion Zp30C/Zp30C-NT: Inspektion Innenanlage AzL90M-3 bzw. AzL90M-2 wenn möglich vorziehen", f:[null,null,null,null]},
+    {t:"Redundanz der Stromversorgung in AzL90M-3 noch gegeben?", f:[12,12,12,"X"]},
+    {t:"Messblatt bei aktueller Driftwarnung bzw. nach Montage-/Instandsetzung ausfüllen und bewerten", f:[12,12,12,"X"]},
+    {t:"Diagnosespeicher jeder Az-Auswertung vor Inspektion auslesen; nur bei anstehender Driftwarnung messen", f:[null,null,null,null]},
+    {t:"Bei fortbestehender Driftwarnung: Aderbrucherkennung testen, Zp neu einmessen", f:[null,null,null,null]}
+  ]
+},
+{
+  id:"A05/A06", title:"Zählpunkte Zp30H/Zp30K (EAK30H/EAK30K) und Innenanlage AzLM",
+  bemerkung:"Basiert auf Installation/Inbetriebnahme Zp30H/Zp30K + Standortbezogene Projektierung AzLM. SRAC beachten.",
+  abnahme:true,
+  items:[
+    {t:"GAG/EAK und Schienenkontakt reinigen bei Bedarf", f:[12,12,12,null]},
+    {t:"Dichtungsgummi sowie Schrauben am EAK-Deckel fetten bei Bedarf", f:[12,12,12,null]},
+    {t:"Vor Inspektion Zp30H/Zp30K: Inspektion Innenanlage AzLM wenn möglich vorziehen", f:[null,null,null,null]},
+    {t:"Zählpunkt innerhalb letzter 12 Monate befahren? (ab AzLM V7.0 per Diagnose-App abfragbar)", f:[12,12,12,"X"]},
+    {t:"Zählpunkt bei anstehender Driftwarnung, nach Instandsetzung oder nach >12 Mon. ohne Befahrung neu einstellen, Messblatt ausfüllen", f:[12,12,12,"X"]},
+    {t:"Kontextmenü „Zählpunkt Driftwarnung“ der Diagnose-App genutzt (ab AzLM V6.0)?", f:[null,null,null,null]}
+  ]
+},
+{
+  id:"A08/A09/A11", title:"Zählpunkte ZP 43 E / ZP 43 M / ZP 70 M/E (DEK, digitale Achszähler)",
+  bemerkung:"Neuere digitale Zählpunkt-Familie (DEK = digitale Elektronikkomponente), Außenanlage.",
+  abnahme:true,
+  items:[
+    {t:"Schutzgehäuse reinigen bei Bedarf", f:[null,null,null,null]},
+    {t:"Schutzgehäuse ohne Beschädigungen, Beschriftung richtig/lesbar", f:[12,12,24,"X"]},
+    {t:"Dichtung trocken, Luftentfeuchter i.O.?", f:[12,12,24,"X"]},
+    {t:"Erdungen vorhanden, fest, unbeschädigt (falls erforderlich)", f:[12,12,12,"X"]},
+    {t:"Anschlusskabel/Verkabelung unbeschädigt und fest", f:[12,12,24,"X"]},
+    {t:"Einbau gemäß Planunterlagen, Sk-Abstände wie Grundsätze §2 eingehalten", f:[null,null,null,null]},
+    {t:"Messblatt (V54/V55/V56) nach Montage-/Instandsetzung ausfüllen und bewerten", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A12", title:"Innenanlagen AzL 70, AzL 70-30 und AzL 70-30S (mit Sk11, Zp30, Zp30S)",
+  bemerkung:"* aktuellste Bekanntgabe (B77, 23.03.2026).",
+  abnahme:true,
+  items:[
+    {t:"Gestell-/Baugruppenträgerbesetzung stimmt mit Planunterlagen überein?", f:[null,null,null,null]},
+    {t:"Stromversorgung und Sicherungen (Gestellkopf, Ebenen) korrekt bestückt?", f:[null,null,null,null]},
+    {t:"Anschlussklemmen im Gestellkopf fest angezogen?", f:[24,24,24,null]},
+    {t:"Erdung/Schirmung der Innenraumkabel korrekt (120 kΩ-Widerstand, Minuspol Batterie)?", f:[null,null,null,null]},
+    {t:"Zp-Signalleitungen getrennt von Stromversorgungs-/Verbindungsleitungen verlegt?", f:[null,null,null,null]},
+    {t:"Diagnosespeicher der Az-Auswertung ausgelesen und bewertet?", f:[null,null,null,null]},
+    {t:"Messblatt (V53) für Innenanlage nach Montage/Instandsetzung ausgefüllt?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A13", title:"Innenanlagen Az S mit Motorzählwerk",
+  bemerkung:"Ältere elektromechanische Zählwerks-Bauart.",
+  abnahme:true,
+  items:[
+    {t:"Abnahmeprüfung/Inspektion: Bestückung Gestell/Baugruppenträger gemäß Plan?", f:[null,null,null,null]},
+    {t:"Motorzählwerk mechanisch leichtgängig, ohne Verschleißspuren?", f:[12,12,12,"X"]},
+    {t:"Anschlussklemmen fest angezogen?", f:[24,24,24,null]},
+    {t:"Erdungen/Schirmungen korrekt ausgeführt?", f:[null,null,null,null]},
+    {t:"Sicherungen und Stromversorgung korrekt bestückt?", f:[null,null,null,null]},
+    {t:"Funktionsprüfung Zählwerk-Rückstellung nach Störung durchgeführt?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A14", title:"Innenanlagen Az S mit elektronischen Zählwerksgruppen",
+  bemerkung:"Elektronische Nachfolgebauart zum Motorzählwerk.",
+  abnahme:true,
+  items:[
+    {t:"Bestückung der elektronischen Zählwerksgruppen gemäß Planunterlagen?", f:[null,null,null,null]},
+    {t:"Hardware-/Softwarestände stimmen mit Planunterlagen überein?", f:[null,null,null,"X"]},
+    {t:"DIP-Schalter/Jumper-Einstellungen gemäß Planunterlagen?", f:[null,null,null,"X"]},
+    {t:"Anschlussklemmen fest angezogen?", f:[24,24,24,null]},
+    {t:"Erdungen/Blitzschutz korrekt ausgeführt?", f:[null,null,null,null]},
+    {t:"Diagnosespeicher ausgelesen und bewertet?", f:[null,null,null,null]}
+  ]
+},
+{
+  id:"A15/A20", title:"Innenanlage Az S350 und Az S350U",
+  bemerkung:"Neuere Innenanlagen-Baureihe (S350/S350U-Variante mit erweiterter Diagnose).",
+  abnahme:true,
+  items:[
+    {t:"Bestückung Gestell/Baugruppenträger gemäß Planunterlagen?", f:[null,null,null,null]},
+    {t:"Hardware-/Softwarestände stimmen mit Planunterlagen überein?", f:[null,null,null,"X"]},
+    {t:"Codierung der Stecker und Lötbrücken/DIP-Schalter gemäß Planunterlagen?", f:[null,null,null,"X"]},
+    {t:"Blitzschutzmodule eingesetzt, Erdungsleitung mind. 6 mm² zur kürzesten Erdschiene?", f:[null,null,null,"X"]},
+    {t:"Anschlussklemmen fest angezogen?", f:[24,24,24,null]},
+    {t:"Diagnosespeicher ausgelesen, Driftwarnungen bewertet?", f:[null,null,null,null]},
+    {t:"Messblatt (V63/V68) nach Montage/Instandsetzung ausgefüllt?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A16", title:"Achsmeldeanlagen / Achszählmeldegerät mit Impulsgeber",
+  bemerkung:"Einfachere Achsmeldetechnik ohne vollständige Az-Auswertung.",
+  abnahme:true,
+  items:[
+    {t:"Impulsgeber am Schienensteg korrekt montiert, Abstand zu Schienenstoß/Isolierstoß eingehalten?", f:[null,null,null,null]},
+    {t:"Anschlusskabel unbeschädigt, korrekt verlegt und befestigt?", f:[12,12,12,null]},
+    {t:"Meldegerät: Beschriftung lesbar, Gehäuse unbeschädigt?", f:[12,12,24,"X"]},
+    {t:"Funktionsprüfung: Impulsauslösung bei Achsüberfahrt korrekt gezählt?", f:[12,12,12,"X"]},
+    {t:"Erdung des Meldegeräts vorhanden und fest?", f:[12,12,12,null]}
+  ]
+},
+{
+  id:"A17", title:"Achszählsystem AZSB 300 / Achssensor AS (S&B)",
+  bemerkung:"Fabrikat Scheidt & Bachmann.",
+  abnahme:true,
+  items:[
+    {t:"Achssensor AS korrekt am Schienensteg montiert, Ausrichtung/Abstand gemäß Planunterlagen?", f:[null,null,null,null]},
+    {t:"Verwendete Baugruppen freigegeben, Hardware-/Softwarestände korrekt?", f:[null,null,null,"X"]},
+    {t:"Anschlusskabel/Steckverbindungen unbeschädigt und fest?", f:[12,12,12,null]},
+    {t:"Erdung/Blitzschutz des Systems vorhanden?", f:[null,null,null,null]},
+    {t:"Diagnosespeicher ausgelesen, Fehlermeldungen bewertet?", f:[null,null,null,null]}
+  ]
+},
+{
+  id:"A18", title:"Achszählsystem AzSM(E), (PB) Innenanlage",
+  bemerkung:"Innenanlagen-Variante mit erweiterter (E) bzw. Parallelbetrieb (PB)-Option.",
+  abnahme:true,
+  items:[
+    {t:"Bestückung Gestell/Baugruppenträger gemäß Planunterlagen?", f:[null,null,null,null]},
+    {t:"Konfiguration E- bzw. PB-Betrieb korrekt gemäß Planunterlagen?", f:[null,null,null,"X"]},
+    {t:"Anschlussklemmen fest angezogen?", f:[24,24,24,null]},
+    {t:"Diagnosespeicher ausgelesen und bewertet?", f:[null,null,null,null]},
+    {t:"Messblatt (V64) nach Montage/Instandsetzung ausgefüllt?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A21", title:"Niederfrequente Gleisstromkreise (SEL, Siemens, WSSB)",
+  bemerkung:"Gleisisolierung, Ein-/Ausspeisung, Drosseln — siehe auch Checkliste-Tab (Längs-/Isolationswiderstand).",
+  abnahme:true,
+  items:[
+    {t:"Gehäuse (Ein-, Ausspeisung, ggf. Drossel) reinigen", f:[24,24,24,null]},
+    {t:"Beschriftung reinigen, Vorrichtung zum Verschließen fetten", f:[24,24,24,null]},
+    {t:"Freies Gewinde der Anschlussbolzen am Schienenfuß fetten, Bolzen am Schutzgehäuse ölen", f:[24,24,24,null]},
+    {t:"Schutzgehäuse ohne Beschädigungen, Beschriftung lesbar", f:[12,12,12,"X"]},
+    {t:"Erdungen der Gleisanschlusskästen vorhanden/unbeschädigt, Überspannungssicherung bei Gleiskreis >300 m", f:[12,12,12,"X"]},
+    {t:"Isolierstöße ohne Gratbildung, Unterstopfung Nachbarschwellen i.O.", f:[12,12,12,"X"]},
+    {t:"Verbinder/Anschlussseile/Verkabelung unbeschädigt und fest; Erdschienenverbindung Stamm-/Zweiggleis eingebaut und mitgeprüft", f:[12,12,12,"X"]},
+    {t:"Längswiderstand ≤ 0,5 Ω/km und Isolationswiderstand ≥ 1,5 Ω×km gemessen (siehe Checkliste)", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A22", title:"Innenanlagen AzL90M-3 und AzL90M-2 (mit Zp30C, Zp30C-NT)",
+  bemerkung:"Siehe auch A04 (zugehörige Zählpunkte).",
+  abnahme:true,
+  items:[
+    {t:"Bestückung Gestell/Baugruppenträger gemäß Planunterlagen?", f:[null,null,null,null]},
+    {t:"Redundanz der Stromversorgung gegeben (AzL90M-3)?", f:[12,12,12,"X"]},
+    {t:"Anschlussklemmen fest angezogen?", f:[24,24,24,null]},
+    {t:"Diagnosespeicher jeder Az-Auswertung ausgelesen?", f:[null,null,null,null]},
+    {t:"Messblatt (V67) nach Montage/Instandsetzung ausgefüllt?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A32/A33/A34", title:"Tonfrequenz-Gleisstromkreise Gl S 9/15, ferngespeiste FTGS, DR (GF 16 K u.a.)",
+  bemerkung:"Ältere Tonfrequenztechnik (Gl S 9/15 seit 1998, FTGS seit 2002) + DR-Nachfolgebauform GF 16 K/GF 10 K/GF 7-16 K.",
+  abnahme:true,
+  items:[
+    {t:"Sendeteil/Empfangsteil: Gehäuse unbeschädigt, Beschriftung lesbar", f:[12,12,24,"X"]},
+    {t:"Anschlusskabel und Koppelspulen unbeschädigt, fest verlegt", f:[12,12,12,null]},
+    {t:"Sollpegel Sender/Empfänger gemäß Vordruck (Fehlererkennung, V71) gemessen und bewertet?", f:[null,null,null,"X"]},
+    {t:"Bei FTGS: Fernspeisung/Rückspeiseleitung auf Durchgang und Isolierung geprüft?", f:[12,12,12,"X"]},
+    {t:"Isolierstöße/Koppelfeld-Anschlüsse ohne Beschädigung?", f:[12,12,12,null]},
+    {t:"Erdung/Blitzschutz der Sende-/Empfangseinrichtung vorhanden?", f:[null,null,null,null]}
+  ]
+},
+{
+  id:"RSR122", title:"Radsensor RSR122 (Fa. Frauscher)",
+  bemerkung:"Achszählsystem ACS2000-Peripherie.",
+  abnahme:true,
+  items:[
+    {t:"Radsensor/Anschlusskabel/Verteiler auf starke Verschmutzung prüfen, Beschriftung lesbar (keine chemischen/ferromagnetischen Mittel verwenden)", f:[12,12,12,"X"]},
+    {t:"Schrauben am Radsensor fetten", f:[12,12,12,"X"]},
+    {t:"Verwendeter Radsensor ist freigegeben", f:[null,null,null,"X"]},
+    {t:"Einbau gemäß Lageplan und richtige Beschriftung", f:[12,12,12,"X"]},
+    {t:"Korrekte Zuordnung des Radsensors zur richtigen Baugruppe und korrekte Zählrichtung", f:[null,null,null,"X"]},
+    {t:"Abstand ≥0,6 m zum nächsten Frauscher-Radsensor, Schweiß-/Isolierstoß und Fremdhersteller-Zählpunkt", f:[null,null,null,"X"]},
+    {t:"Anbau im Gleisbogen an der Innenschiene", f:[null,null,null,"X"]},
+    {t:"Unbeschädigter Zustand, ordnungsgemäße Befestigung (nach jeder Montage Befestigung nachprüfen)", f:[12,12,12,"X"]}
+  ]
+},
+{
+  id:"RSR123", title:"Radsensor RSR123 „Schienenklaue“ (Fa. Frauscher)",
+  bemerkung:"Klemm-Variante ohne Bohrung, für Weichen-/Sonderbereiche.",
+  abnahme:true,
+  items:[
+    {t:"Schienenklaue fest und spielfrei geklemmt, kein Verrutschen möglich", f:[12,12,12,"X"]},
+    {t:"Verwendeter Sensor freigegeben, Einbau gemäß Lageplan", f:[null,null,null,"X"]},
+    {t:"Korrekte Zählrichtung und Zuordnung zur Baugruppe", f:[null,null,null,"X"]},
+    {t:"Abstand ≥0,6 m zu Nachbarsensor/Stoß eingehalten", f:[null,null,null,"X"]},
+    {t:"Anschlusskabel unbeschädigt, zugentlastet verlegt", f:[12,12,12,null]},
+    {t:"Sichtprüfung auf Verschmutzung/Beschädigung, Reinigung bei Bedarf", f:[12,12,12,"X"]}
+  ]
+},
+{
+  id:"ACS2000", title:"Achszählsystem ACS2000 (Fa. Frauscher)",
+  bemerkung:"Wartung entfällt laut Merkblatt — nur Inspektion/Abnahmeprüfung.",
+  abnahme:true,
+  items:[
+    {t:"Alle verwendeten Baugruppen sind freigegeben", f:[null,null,null,"X"]},
+    {t:"Hardware- sowie Softwarestände stimmen mit Planunterlagen überein", f:[null,null,null,"X"]},
+    {t:"Einstellung DIP-Schalter/Jumper gemäß Planunterlagen PT2", f:[null,null,null,"X"]},
+    {t:"Lötbrücken gemäß Planunterlagen PT2 gesetzt", f:[null,null,null,"X"]},
+    {t:"Codierung der Stecker korrekt", f:[null,null,null,"X"]},
+    {t:"Blitzschutzmodule BSI003 eingesetzt, ≥6 mm² Erdungsleitung, kürzeste Verbindung zur Erdschiene", f:[null,null,null,"X"]},
+    {t:"Max. 3 m Leitungslänge zwischen ACS2000 und Modem (nur bei Modembetrieb)", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A70", title:"Prüfung von Zwei- und Dreilagenmotorrelais (WSSB)",
+  bemerkung:"Behandlung und Prüfung der Motorrelais-Baugruppe (Bauform WSSB).",
+  abnahme:true,
+  items:[
+    {t:"Relais auf mechanische Beschädigung, Kontaktabbrand geprüft?", f:[24,24,24,"X"]},
+    {t:"Ansprech-/Abfallwerte gemäß Herstellervorgabe gemessen?", f:[24,24,24,"X"]},
+    {t:"Kontaktdruck/Kontaktabstand der Lagen (2- bzw. 3-lagig) geprüft?", f:[24,24,24,"X"]},
+    {t:"Verschraubungen/Anschlüsse fest?", f:[24,24,24,null]},
+    {t:"Prüfblatt (Gleisstromkreise WSSB) ausgefüllt und bewertet?", f:[null,null,null,"X"]}
+  ]
+}
+];
+
+function renderMbList(){
+  const q = document.getElementById('mbSearch').value.toLowerCase();
+  const list = document.getElementById('mbList');
+  list.innerHTML = '';
+  merkblaetter.filter(m => (m.id+m.title+m.bemerkung).toLowerCase().includes(q)).forEach(m=>{
+    const div = document.createElement('div');
+    div.className = 'mb-item';
+    div.innerHTML = '<div class="mid">892.9305'+m.id+'</div><div class="mtitle">'+m.title+'</div>';
+    div.onclick = ()=>renderMbDetail(m);
+    list.appendChild(div);
+  });
+}
+
+function renderMbDetail(m){
+  let html = '<div class="mb-detail"><button class="close-detail" onclick="document.getElementById(\'mbDetail\').innerHTML=\'\'">✕</button>';
+  html += '<h3 style="margin-top:0;">892.9305'+m.id+' — '+m.title+'</h3>';
+  html += '<p class="hint">'+m.bemerkung+'</p>';
+  html += '<table><tr><th>Lfd.</th><th>Tätigkeit</th>';
+  freqCols.forEach(c=>html += '<th>'+freqColsFull[c]+'</th>');
+  html += '<th class="mb-mark">Abn./Umb.</th></tr>';
+  m.items.forEach((it,idx)=>{
+    html += '<tr><td>'+(idx+1)+'</td><td>'+it.t+'</td>';
+    it.f.forEach(v=>html += '<td style="text-align:center;">'+(v===null?'–':v)+'</td>');
+    html += '<td class="mb-mark'+(it.f[3]==="X"?' on':'')+'">'+(it.f[3]==="X"?'✓':'–')+'</td></tr>';
+  });
+  html += '</table></div>';
+  document.getElementById('mbDetail').innerHTML = html;
+}
+
+renderMbList();
+</script>
+
+</body>
+</html>

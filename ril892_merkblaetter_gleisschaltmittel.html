@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Ril 892 – Gleisschaltmittel</title>
+<style>
+  :root{
+    --bg:#0f1720; --panel:#182432; --panel2:#1f2e40;
+    --accent:#e2001a; --accent2:#ff6b6b; --text:#e8edf3; --muted:#9fb0c3;
+    --ok:#2ecc71; --warn:#f4b400; --line:#33465c;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);}
+  header{background:linear-gradient(135deg,#1a2636,#0f1720);padding:20px 28px;border-bottom:3px solid var(--accent);}
+  header a.back{color:var(--accent2);font-size:12px;text-decoration:none;}
+  header h1{margin:6px 0 0;font-size:22px;}
+  header p{margin:4px 0 0;color:var(--muted);font-size:13px;}
+  nav{display:flex;gap:6px;flex-wrap:wrap;background:var(--panel);padding:10px 28px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10;}
+  nav button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-size:13px;cursor:pointer;}
+  nav button.active{background:var(--accent);border-color:var(--accent);}
+  main{padding:22px 28px 60px;max-width:1100px;margin:0 auto;}
+  .view{display:none;}
+  .view.active{display:block;}
+  h2{border-left:4px solid var(--accent);padding-left:10px;}
+  h3{color:var(--accent2);font-size:15px;margin-top:26px;}
+  .hint{color:var(--muted);font-size:13px;}
+  /* Mindmap */
+  .branch{background:var(--panel);border:1px solid var(--line);border-radius:10px;margin-bottom:10px;overflow:hidden;}
+  .branch-head{padding:12px 16px;cursor:pointer;font-weight:600;display:flex;justify-content:space-between;align-items:center;}
+  .branch-head:hover{background:var(--panel2);}
+  .branch-body{display:none;padding:0 16px 14px;color:var(--muted);font-size:13.5px;line-height:1.6;}
+  .branch.open .branch-body{display:block;}
+  .branch.open .arrow{transform:rotate(90deg);}
+  .arrow{transition:transform .15s;color:var(--accent);}
+  .branch-body ul{margin:6px 0;padding-left:18px;}
+  .branch-body li{margin-bottom:4px;}
+  .tag{display:inline-block;background:var(--panel2);color:var(--accent2);font-size:11px;padding:1px 7px;border-radius:8px;margin-right:5px;}
+  /* Checkliste */
+  .step{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:10px 14px;margin-bottom:8px;cursor:pointer;font-size:13.5px;}
+  .step.done{border-left-color:var(--ok);opacity:.6;text-decoration:line-through;}
+  .step b{color:var(--accent2);text-decoration:none;display:inline;}
+  .step.done b{color:var(--ok);}
+  .steps-group{margin-top:18px;}
+  /* Kennzahlen tables */
+  table{width:100%;border-collapse:collapse;margin:10px 0 20px;font-size:13px;}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;}
+  th{background:var(--panel2);color:var(--accent2);}
+  tr:nth-child(even){background:#151f2b;}
+  .kbox{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin-bottom:18px;}
+  /* Merkblatt-Katalog */
+  #mbSearch{width:100%;padding:10px 14px;font-size:14px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);margin-bottom:14px;}
+  .mb-list{display:grid;gap:8px;margin-bottom:20px;}
+  .mb-item{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer;}
+  .mb-item:hover{border-color:var(--accent);}
+  .mb-item .mid{color:var(--accent2);font-size:11px;}
+  .mb-item .mtitle{font-weight:600;font-size:14px;}
+  .mb-detail{background:var(--panel);border:1px solid var(--accent);border-radius:10px;padding:16px 20px;}
+  .mb-mark{text-align:center;width:70px;}
+  .mb-mark.on{color:var(--ok);font-weight:700;}
+  .close-detail{float:right;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:6px;padding:4px 10px;cursor:pointer;}
+</style>
+</head>
+<body>
+<div id="pwGate" style="position:fixed;inset:0;background:#0f1720;color:#e8edf3;display:flex;align-items:center;justify-content:center;z-index:99999;font-family:'Segoe UI',Arial,sans-serif;">
+  <div style="background:#182432;border:1px solid #33465c;border-radius:12px;padding:28px 32px;max-width:320px;width:90%;text-align:center;">
+    <h2 style="margin:0 0 14px;font-size:17px;">Zugang geschützt</h2>
+    <input id="pwInput" type="password" placeholder="Passwort" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid #33465c;background:#1f2e40;color:#e8edf3;font-size:14px;margin-bottom:10px;box-sizing:border-box;" onkeydown="if(event.key==='Enter')checkPw()">
+    <button onclick="checkPw()" style="width:100%;padding:10px;border-radius:8px;border:none;background:#e2001a;color:#fff;font-size:14px;cursor:pointer;">Öffnen</button>
+    <p id="pwError" style="color:#ff6b6b;font-size:12px;margin:10px 0 0;display:none;">Falsches Passwort.</p>
+  </div>
+</div>
+<script>
+(function(){
+  var ok = localStorage.getItem('ril892auth') === 'ok';
+  if(ok){
+    var g=document.getElementById('pwGate');
+    if(g) g.style.display='none';
+  }
+  window.checkPw = function(){
+    var v = document.getElementById('pwInput').value;
+    if(v === '1234'){
+      localStorage.setItem('ril892auth','ok');
+      document.getElementById('pwGate').style.display='none';
+    } else {
+      document.getElementById('pwError').style.display='block';
+    }
+  };
+})();
+</script>
+
+
+<header>
+  <a class="back" href="ril892_zentrum.html">← Zurück zum Hub</a>
+  <h1>Ril 892 — Gleisschaltmittel</h1>
+  <p>892.9106 Grundsätze + 892.9306 Anhang 6 Merk-/Messblätter.</p>
+</header>
+
+<nav>
+  <button class="active" data-view="mindmap">Mindmap Grundsätze</button>
+  <button data-view="checkliste">Checkliste: Radsensor einbauen</button>
+  <button data-view="kennzahlen">Kennzahlen &amp; Maße</button>
+  <button data-view="katalog">Merkblätter (892.9306)</button>
+</nav>
+
+<main>
+
+  <!-- MINDMAP -->
+  <section id="mindmap" class="view active">
+    <h2>Mindmap — Grundsätze 892.9106</h2>
+    <p class="hint">Klick auf einen Ast zum Auf-/Zuklappen. Vier Technikfamilien: Isolierte Schiene, Schienenkontakt S44, Magnetschienenkontakt (MK/DMK), Radsensor Siemens (RSE) — plus weitere Radsensor-/Impulsgeber-Bauformen aus Anhang 6.</p>
+
+    <div class="branch open">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>1. Isolierte Schiene (30 m-Schiene) — §1–3</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>Montage:</b> Isolierstöße nach Angaben Signaldienst vom Oberbaudienst eingebaut. Widerstand je Kabelader ≤ 17 Ω.</li>
+          <li><b>Maximallängen Zuleitung:</b> Aderdurchmesser 0,9 mm → 610 m; 1,4 mm → 1500 m (bei 12/24 V).</li>
+          <li><b>Mindestisolationswiderstand:</b> ca. 70 Ω (Stellwerkstechnik) bzw. 10 Ω (an Bahnübergängen).</li>
+          <li><b>Abfallprüfung:</b> Gleisrelais muss bei 1 Ω-Prüfung sicher abfallen.</li>
+          <li><b>Rückstromführung am BÜ:</b> eingleisig → Schienenquer- + Längsverbinder; mehrgleisig → Schienenquer- + Gleisquerverbinder. Längsverbinder immer entlang der Erdschiene (Abscheuerschutz Isolierung).</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>2. Schienenkontakt S44 — §7–8</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li>Immer an der Außenschiene einbauen (Arbeitsschutz bei zweigleisigen Strecken).</li>
+          <li>In Verbindung mit isolierter 30-m-Schiene: mind. 6 Schwellenfächer vor Ende (zweigleisig) bzw. in der Mitte (eingleisig).</li>
+          <li>Abstand 4–6 Schwellenfächer zu Schweiß-/Schienenstößen; ca. 6 Schwellenfächer vor BÜ.</li>
+          <li>Nachprüfung Druckpunkt/Vorspannung: 3 Tage, 3 Wochen und 3 Monate nach Einbau.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>3. Magnetschienenkontakt (MK/DMK) — §11–14</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>Bauarten:</b> Einzelmagnetschienenkontakt (MK) oder Doppelmagnetschienenkontakt (DMK).</li>
+          <li><b>Wirkungsweise:</b> Laufkranz eines Rades lenkt Magnetfelder ab → Kontakte öffnen/schließen.</li>
+          <li><b>Einbauort:</b> Innenseite der Schiene, rechte Schiene (eingleisig in Kilometrierung, zweigleisig in Regelfahrtrichtung), bei Kurven Innenschiene.</li>
+          <li><b>Abstand zu Stößen:</b> mind. 4 Schwellenfächer; 10 m riffelfrei vor/hinter MK/DMK.</li>
+          <li><b>Mindestmaße Schwellenabstand:</b> DMK 460/340 mm (Beton/Holz), MK 370 mm.</li>
+          <li><b>Prüfung nach Einbau:</b> 1 Tag, 3 Tage, 1 Monat nach Einbau — Kontaktweglängen und Befestigungsschrauben prüfen.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>4. Radsensor Siemens (RSE) — §21–25</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <ul>
+          <li><b>Wirkungsweise:</b> Näherungsschalter, spricht auf Spurkränze an; Anschaltbaugruppe verarbeitet Signal und gibt an Folgeschaltung weiter.</li>
+          <li><b>Einbauort:</b> mind. 5 Schwellenfächer vom Schienenstoß, mind. 0,5 m zu benachbartem Sensor. Walzzeichen abschleifen, Schiene entrosten.</li>
+          <li><b>Einbauhöhe:</b> 41 ± 1 mm unter SO (Schienenoberkante); bei zwei Einzelkontakten max. 1 mm Höhenabweichung.</li>
+          <li><b>Abstandsmaß X je Schienenprofil:</b> S49=62,5 mm / S54=67,0 mm / UIC60=85,0 mm / R65=93,5 mm (je ± 1,5 mm).</li>
+          <li><b>Kontaktversatz bei Geschwindigkeits-/Richtungserkennung:</b> zwei Sensoren im Abstand 500 ± 20 mm.</li>
+          <li><b>Übertragungsstrecke:</b> max. 6,5 km zwischen Einbauort und Auswerteeinrichtung.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="branch">
+      <div class="branch-head" onclick="toggleBranch(this)"><span>5. Weitere Radsensor-/Impulsgeber-Bauformen (Anhang 6)</span><span class="arrow">▶</span></div>
+      <div class="branch-body">
+        <p>Neben RSE (Grundsätze) enthält Anhang 6 weitere, herstellerspezifische Bauformen mit eigenen Merkblättern:</p>
+        <ul>
+          <li><b>Radsensor RS S mit ARS 2</b> — z.B. für Auffahrortung.</li>
+          <li><b>Radsensor RS S mit ARS 4</b> — für technische BÜ-Sicherung.</li>
+          <li><b>Auffahrortungseinrichtung (AOE) mit Radsensorsystem SEL (RS L)</b> — Weichenauffahrmeldung an Weichen mit nicht auffahrbarem Antrieb.</li>
+          <li><b>Radsensor WSR (Siemens)</b> und <b>Radsensor Siemens WSD-E mit ASNI-Anschaltbaugruppe</b> — neuere digitale Bauformen.</li>
+          <li><b>Impulsgeber mit Kontaktelementen und Schaltzeitverlängerer (Bauart WSSB)</b> sowie <b>Impulsgeber FEW Gl 10/2</b> und <b>Schienenkontakt Pintsch GmbH</b> — nur für Anlagen der Rangier- und Ablauftechnik.</li>
+        </ul>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- CHECKLISTE -->
+  <section id="checkliste" class="view">
+    <h2>Checkliste — Radsensor einbauen (Grundsätze §21–23)</h2>
+    <p class="hint">Sorgfalt entscheidend: Abweichungen von wenigen Millimetern beeinträchtigen bereits die Funktion. Klick auf einen Schritt zum Abhaken.</p>
+
+    <div class="steps-group">
+      <h3>Einbauort wählen</h3>
+      <div class="step" onclick="toggleStep(this)"><b>1.</b> Mindestens 5 Schwellenfächer Abstand zum nächsten Schienenstoß einhalten.</div>
+      <div class="step" onclick="toggleStep(this)"><b>2.</b> Mindestens 0,5 m Abstand zum benachbarten Sensor einhalten.</div>
+      <div class="step" onclick="toggleStep(this)"><b>3.</b> Vorhandene Walzzeichen am Einbauort abschleifen.</div>
+      <div class="step" onclick="toggleStep(this)"><b>4.</b> Schiene an der Einbaustelle gründlich entrosten.</div>
+    </div>
+
+    <div class="steps-group">
+      <h3>Montage am Schienensteg</h3>
+      <div class="step" onclick="toggleStep(this)"><b>5.</b> Sensor am Schienensteg in Schwellenfachmitte einbauen.</div>
+      <div class="step" onclick="toggleStep(this)"><b>6.</b> Abstandsmaß X je Schienenprofil wählen: S49=62,5 mm / S54=67,0 mm / UIC60=85,0 mm / R65=93,5 mm (± 1,5 mm), Bohrvorrichtung DB-Material-Nr. 718.23.01 verwenden.</div>
+      <div class="step" onclick="toggleStep(this)"><b>7.</b> Einbauhöhe 41 ± 1 mm unter Schienenoberkante (SO) einhalten.</div>
+      <div class="step" onclick="toggleStep(this)"><b>8.</b> Mitgeliefertes Reduktionsblech zwischen Schiene und Kontakt einbauen.</div>
+      <div class="step" onclick="toggleStep(this)"><b>9.</b> Exzenter muss plan am Reduktionsblech anliegen (Achtung: zu hohe/schiefe Bohrung führt zu Verkanten und Funktionsstörung).</div>
+    </div>
+
+    <div class="steps-group">
+      <h3>Bei Geschwindigkeits-/Richtungserkennung</h3>
+      <div class="step" onclick="toggleStep(this)"><b>10.</b> Zwei Radsensoren im Abstand 500 ± 20 mm anordnen (Anwendungsrichtlinien beachten).</div>
+    </div>
+
+    <div class="steps-group">
+      <h3>Abschluss &amp; Anschaltung</h3>
+      <div class="step" onclick="toggleStep(this)"><b>11.</b> Korrekten Sitz nach Montage kontrollieren, besonders planes Anliegen der Exzenter.</div>
+      <div class="step" onclick="toggleStep(this)"><b>12.</b> Bei zwei Einzelkontakten: Höhenabweichung der Kontaktoberflächen max. 1 mm.</div>
+      <div class="step" onclick="toggleStep(this)"><b>13.</b> Anschluss mit paarig- oder viererverseiltem Kabel mit Reduktionsschutz, Entfernung zur Auswerteeinrichtung ≤ 6,5 km.</div>
+    </div>
+  </section>
+
+  <!-- KENNZAHLEN -->
+  <section id="kennzahlen" class="view">
+    <h2>Kennzahlen &amp; Maße</h2>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Legende Merkblatt-Katalog</h3>
+      <table>
+        <tr><th>Spalte</th><th>Bedeutung</th></tr>
+        <tr><td>§28 / §29 / §30</td><td>Instandhaltungsfrist (Monate) je Arbeitsverantwortlichem / Meister LST — Absatz-Nr. nach Ril 892.0103</td></tr>
+        <tr><td>ALV / BezL</td><td>Frist bei "Arbeiten lassen vor Ort" bzw. Bezirksleiter (Absatz 40)</td></tr>
+        <tr><td>Abn./Umb.</td><td>Abnahme- bzw. Umbauprüfung (einmalig nach Montage/Instandsetzung)</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Isolierte Schiene — Widerstandswerte</h3>
+      <table>
+        <tr><th>Größe</th><th>Wert</th></tr>
+        <tr><td>Max. Widerstand je Kabelader</td><td>≤ 17 Ω</td></tr>
+        <tr><td>Maximallänge Zuleitung, Aderdurchmesser 0,9 mm (12/24 V)</td><td>610 m</td></tr>
+        <tr><td>Maximallänge Zuleitung, Aderdurchmesser 1,4 mm (12/24 V)</td><td>1500 m</td></tr>
+        <tr><td>Mindestisolationswiderstand (Stellwerkstechnik)</td><td>ca. 70 Ω</td></tr>
+        <tr><td>Mindestisolationswiderstand (an Bahnübergängen)</td><td>10 Ω</td></tr>
+        <tr><td>Abfallprüfung Gleisrelais</td><td>muss bei 1 Ω sicher abfallen</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Magnetschienenkontakt (MK/DMK) — Einbaumaße</h3>
+      <table>
+        <tr><th>Größe</th><th>Wert</th></tr>
+        <tr><td>Mindestabstand zu Schienen-/Isolier-/Schweißstoß</td><td>4 Schwellenfächer</td></tr>
+        <tr><td>Riffelfreiheit vor/hinter MK/DMK</td><td>10 m</td></tr>
+        <tr><td>Mindestmaß Schwellenabstand DMK (Beton/Holz)</td><td>460 / 340 mm (Höhe 40 mm)</td></tr>
+        <tr><td>Mindestmaß Schwellenabstand MK (Beton/Holz)</td><td>370 mm</td></tr>
+        <tr><td>Abstand Schwelle–MK-Halterung</td><td>mind. 20 mm</td></tr>
+        <tr><td>Freiraum Schotter–MK-Unterkante</td><td>mind. 50 mm</td></tr>
+        <tr><td>Abstand MK–Hakenschraube (sonst Schwellenlage anpassen)</td><td>&lt; 60 mm kritisch</td></tr>
+        <tr><td>Nachprüfungen nach Einbau</td><td>1 Tag / 3 Tage / 1 Monat nach Einbau</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Radsensor Siemens (RSE) — Einbaumaße</h3>
+      <table>
+        <tr><th>Größe</th><th>Wert</th></tr>
+        <tr><td>Abstand zum Schienenstoß</td><td>mind. 5 Schwellenfächer</td></tr>
+        <tr><td>Abstand zum benachbarten Sensor</td><td>mind. 0,5 m</td></tr>
+        <tr><td>Einbauhöhe unter Schienenoberkante (SO)</td><td>41 ± 1 mm</td></tr>
+        <tr><td>Max. Höhenabweichung zwischen zwei Einzelkontakten</td><td>1 mm</td></tr>
+        <tr><td>Abstandsmaß X — Schienenprofil S49</td><td>62,5 ± 1,5 mm</td></tr>
+        <tr><td>Abstandsmaß X — Schienenprofil S54</td><td>67,0 ± 1,5 mm</td></tr>
+        <tr><td>Abstandsmaß X — Schienenprofil UIC60</td><td>85,0 ± 1,5 mm</td></tr>
+        <tr><td>Abstandsmaß X — Schienenprofil R65</td><td>93,5 ± 1,5 mm</td></tr>
+        <tr><td>Kontaktversatz bei Geschwindigkeits-/Richtungserkennung</td><td>500 ± 20 mm</td></tr>
+        <tr><td>Max. Übertragungsstrecke Einbauort–Auswerteeinrichtung</td><td>6,5 km</td></tr>
+      </table>
+    </div>
+
+    <div class="kbox">
+      <h3 style="margin-top:0;">Reine Messblätter (Formulare ohne Katalog-Eintrag)</h3>
+      <p class="hint">Diese Vordrucke sind reine Soll/Ist-Messformulare (kein Wm/Meister-LST-Prüfpunkt-Katalog) und daher hier als Referenzliste statt im Merkblatt-Katalog:</p>
+      <table>
+        <tr><th>Vordruck</th><th>Titel</th></tr>
+        <tr><td>892.0306V50/V51</td><td>Messblätter Radsensoren Siemens mit ARS 2-BG / ARS 4-BG</td></tr>
+        <tr><td>892.0306V52</td><td>Messblatt Radsensor R SL in Auffahrortungseinrichtungen</td></tr>
+        <tr><td>892.9306V70</td><td>Messblatt Radsensor WSR (Siemens)</td></tr>
+      </table>
+    </div>
+  </section>
+
+  <!-- KATALOG -->
+  <section id="katalog" class="view">
+    <h2>Merkblatt-Katalog — 892.9306 Anhang 6</h2>
+    <input id="mbSearch" type="text" placeholder="Suche nach Titel, Vordruck-Nr. oder Stichwort…" oninput="renderMbList()">
+    <div id="mbList" class="mb-list"></div>
+    <div id="mbDetail"></div>
+  </section>
+
+</main>
+
+<script>
+function toggleBranch(el){ el.parentElement.classList.toggle('open'); }
+function toggleStep(el){ el.classList.toggle('done'); }
+
+document.querySelectorAll('nav button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.view).classList.add('active');
+  });
+});
+
+const freqCols = ["28","29","30","alv"];
+const freqColsFull = {"28":"§28 (Mon.)","29":"§29 (Mon.)","30":"§30 (Mon.)","alv":"ALV/BezL (Mon.)"};
+
+const merkblaetter = [
+{
+  id:"A05", title:"Isolierte Schiene (30 m-Schiene)",
+  bemerkung:"Grundtechnik für BÜ-Rückstromführung und Stellwerks-Gleisisolierung. Siehe Kennzahlen-Tab für Widerstandswerte.",
+  abnahme:true,
+  items:[
+    {t:"Deckelschrauben am Anschlussverteiler und Anschlussseil-Bolzengewinde fetten", f:[12,12,24,null]},
+    {t:"Isolierstöße nach Lageplan eingebaut?", f:[null,null,null,"X"]},
+    {t:"Isolierstöße in ordnungsgemäßem Zustand (Messung mit Isolierstoßprüfgerät bei Störung und nach Auswechslung)?", f:[null,null,null,"X"]},
+    {t:"Liegt im Isolierbereich kein Schotter am Schienenfuß an?", f:[null,null,null,"X"]},
+    {t:"Ist die Bettung nicht verschmutzt?", f:[null,null,null,"X"]},
+    {t:"Ist die Entwässerung im isolierten Bereich ausreichend?", f:[null,null,null,"X"]},
+    {t:"Sind die Anschlussseile an den Schienen ordnungsgemäß befestigt?", f:[6,6,6,"X"]},
+    {t:"Isolationswiderstand gemessen: ca. 70 Ω (Stellwerkstechnik) bzw. 10 Ω (am BÜ)?", f:[null,null,null,"X"]},
+    {t:"Gleisrelais fällt bei 1 Ω-Prüfung sicher ab?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A11", title:"Schienenkontakt S44",
+  bemerkung:"Immer an Außenschiene, Nachprüfung 3 Tage/3 Wochen/3 Monate nach Einbau (siehe Mindmap).",
+  abnahme:true,
+  items:[
+    {t:"Befestigungsschrauben fetten", f:[12,12,12,null]},
+    {t:"Anschlussseil-Bolzengewinde fetten", f:[12,12,12,null]},
+    {t:"Schienenkontakt richtig eingebaut?", f:[null,null,null,"X"]},
+    {t:"Äußerer Zustand in Ordnung, keine Gehäuserisse erkennbar?", f:[6,6,6,"X"]},
+    {t:"Schienenkontakt liegt nicht auf dem Schotter auf?", f:[6,6,6,"X"]},
+    {t:"Sitzen alle Bauteile fest?", f:[6,6,6,"X"]},
+    {t:"Anschlussdrähte, Drahtseile und konische Bolzen in Ordnung?", f:[6,6,6,"X"]},
+    {t:"Wird die eingestellte Verzögerung eingehalten?", f:[6,6,6,"X"]},
+    {t:"Nach jedem Neuanbau: zusätzliche sicherheitsrelevante Nachprüfungen (Druckpunkt/Vorspannung) nach 3 Tagen/3 Wochen/3 Monaten durchgeführt?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"V01", title:"Magnetschienenkontakt MK Siemens einschl. Anschlussverteiler",
+  bemerkung:"Einzel- (MK) oder Doppelmagnetschienenkontakt (DMK), siehe Mindmap für Einbaumaße.",
+  abnahme:true,
+  items:[
+    {t:"Befestigungsschraube des MK am Schienenfuß fetten (Wartung)", f:[12,12,24,null]},
+    {t:"Deckelschrauben am MK-Gehäusedeckel und am Anschlussverteiler (KV) fetten", f:[12,12,24,null]},
+    {t:"MK gemäß Lageplan eingebaut?", f:[null,null,null,"X"]},
+    {t:"Mindestens 4 Schwellenfächer Abstand zum nächstgelegenen Schweiß-/Isolierstoß?", f:[null,null,null,"X"]},
+    {t:"Relaisbausatz MK ordnungsgemäß eingebaut, richtig beschaltet, Kabeladern fest aufgelegt?", f:[6,6,6,"X"]},
+    {t:"Ca. 10 m vor/hinter dem MK keine Riffel an der Schiene erkennbar?", f:[6,6,6,"X"]},
+    {t:"Äußerer Zustand des MK in Ordnung?", f:[6,6,6,"X"]},
+    {t:"MK liegt weder an Schotter noch an der Schwelle an?", f:[12,12,12,"X"]},
+    {t:"Lage des MK am Gleis stimmt gemäß Einbaulehre?", f:[12,12,12,"X"]},
+    {t:"Übergangswiderstand des Kontaktsatzes im vorgegebenen Bereich (Ril 892.9206 24(4a))?", f:[12,12,12,"X"]},
+    {t:"Korrosionsschutz ausreichend, MK richtig bezeichnet?", f:[null,null,null,"X"]},
+    {t:"Nur bei BÜ-Anlagen der Altbauform: Abweiser an Einschalt-/Wirksamkontakten für Falschfahrt vorhanden?", f:[12,12,12,"X"]}
+  ]
+},
+{
+  id:"A11(RS)", title:"Radsensor WSR der Firma Siemens AG",
+  bemerkung:"Neuere digitale Radsensor-Bauform, Messblatt 892.9306V70.",
+  abnahme:true,
+  items:[
+    {t:"Radsensor auf starke Verschmutzung prüfen, ggf. losen Schmutz und Ablagerungen entfernen", f:[12,12,12,null]},
+    {t:"Schmieren der Deckelschrauben des Verteilers, ggf. Deckeldichtungen und Befestigungsschrauben", f:[12,12,12,null]},
+    {t:"Abnahme-/Umbauprüfung gemäß Messblatt 892.9306V70 durchgeführt?", f:[null,null,null,"X"]},
+    {t:"Einbau, Befestigung und Abstände gemäß Lageplan/Grundsätze RSE geprüft?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A24", title:"Radsensor Siemens WSD-E mit ASNI-Anschaltbaugruppe",
+  bemerkung:"Digitale Weiterentwicklung mit ASNI-Anschaltbaugruppe.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen des Radsensors (metallische Fremdkörper im Umkreis von 250 mm entfernen)", f:[12,12,12,null]},
+    {t:"Sichtprüfung und mechanische Funktionsprüfung Radsensor, Schienensteg-/Schienenfußbefestigung", f:[12,12,12,"X"]},
+    {t:"ASNI-Anschaltbaugruppe: Zustand und Beschaltung geprüft?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"V07", title:"Radsensor RS S mit ARS 2 (z.B. für Auffahrortung)",
+  bemerkung:"Ältere Radsensor-Bauform mit Anschaltbaugruppe ARS 2.",
+  abnahme:true,
+  items:[
+    {t:"Radsensor gemäß Lageplan eingebaut?", f:[null,null,null,"X"]},
+    {t:"Radsensor ordnungsgemäß befestigt und unbeschädigt?", f:[12,12,12,"X"]},
+    {t:"Abstände zu Nachbarsensoren/Stößen gemäß Anwendungsrichtlinien eingehalten?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"V02", title:"Radsensor RS S mit ARS 4 für techn. BÜ-Sicherung",
+  bemerkung:"Für technische Bahnübergangssicherung, freqCols hier Wm/Sig/BezL benannt (gleiche Fristen 28/29/30).",
+  abnahme:true,
+  items:[
+    {t:"Radsensor gemäß Lageplan eingebaut?", f:[null,null,null,"X"]},
+    {t:"Mindestens 4 Schwellenfächer Abstand zum nächstgelegenen Schweiß-/Isolierstoß?", f:[null,null,null,"X"]},
+    {t:"Radsensor in Kurven an der Innenschiene angebaut?", f:[null,null,null,"X"]},
+    {t:"Radsensor ordnungsgemäß befestigt und unbeschädigt?", f:[12,12,12,"X"]}
+  ]
+},
+{
+  id:"V03", title:"Auffahrortungseinrichtung mit Radsensorsystem SEL (AOE mit RS L)",
+  bemerkung:"Weichenauffahrmeldung an Weichen mit nicht auffahrbarem Antrieb.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen des Anschlussgehäuses einschl. Bezeichnungsschilder", f:[12,12,24,null]},
+    {t:"Schmieren der Gehäusedeckelschrauben", f:[12,12,24,null]},
+    {t:"Schienenkontakt Sk 30: Einbau, Zustand und Befestigung geprüft?", f:[12,12,12,"X"]},
+    {t:"Radsensorsystem SEL: Funktion und Zuordnung zur Weiche geprüft?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"V08", title:"Impulsgeber mit Kontaktelementen und Schaltzeitverlängerer (Bauart WSSB)",
+  bemerkung:"Mechanischer Impulsgeber, ältere Bauart.",
+  abnahme:true,
+  items:[
+    {t:"Träger, Geber und Klemmvorrichtung reinigen, Bremsspäne von Geberoberfläche entfernen (bei Neu-/Wiederanbau Schienenfuß säubern)", f:[6,1,6,null]},
+    {t:"Sechskantmutter an der Klaue nachziehen (Hülse um Federring darf sich nicht mehr bewegen lassen)", f:[6,1,6,null]},
+    {t:"Befestigungsschrauben des Gebers auf dem Träger fest anziehen (Federring und Scheibe vorhanden)", f:[6,1,6,null]},
+    {t:"Schaltzeitverlängerer auf korrekte Funktion geprüft?", f:[null,null,null,"X"]}
+  ]
+},
+{
+  id:"A21", title:"Impulsgeber FEW Gl 10/2 (nur Rangier-/Ablauftechnik)",
+  bemerkung:"Gilt nur für Anlagen der Rangier- und Ablauftechnik.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen", f:[3,3,6,null]},
+    {t:"Sichtprüfung (Verschmutzung, Oxydation, Schmorstellen, Schutzmaßnahmen)", f:[3,3,6,"X"]},
+    {t:"Anbauhöhe des Impulsgebers prüfen und ggf. korrigieren gemäß Herstellervorschrift", f:[3,3,6,"X"]},
+    {t:"Befestigungselemente auf festen Sitz prüfen, ggf. nachziehen", f:[3,3,6,null]}
+  ]
+},
+{
+  id:"A22", title:"Schienenkontakt Pintsch GmbH (Tiefenbach) 2N59-1R-200-45 (nur Rangier-/Ablauftechnik)",
+  bemerkung:"Gilt nur für Anlagen der Rangier- und Ablauftechnik.",
+  abnahme:true,
+  items:[
+    {t:"Reinigen der Schienenkontakte (Außenanlage)", f:[3,3,3,null]},
+    {t:"Reinigen der Anlagenteile (Innenanlage: Rechner-/Stellwerksgebäude)", f:[6,6,6,null]},
+    {t:"Sichtprüfung der Anlage und Verkabelung, einschl. tiefer gelegter Kabelverteiler, auf mechanische Beschädigung", f:[6,6,6,"X"]}
+  ]
+}
+];
+
+function renderMbList(){
+  const q = document.getElementById('mbSearch').value.toLowerCase();
+  const list = document.getElementById('mbList');
+  list.innerHTML = '';
+  merkblaetter.filter(m => (m.id+m.title+m.bemerkung).toLowerCase().includes(q)).forEach(m=>{
+    const div = document.createElement('div');
+    div.className = 'mb-item';
+    div.innerHTML = '<div class="mid">892.9306'+m.id+'</div><div class="mtitle">'+m.title+'</div>';
+    div.onclick = ()=>renderMbDetail(m);
+    list.appendChild(div);
+  });
+}
+
+function renderMbDetail(m){
+  let html = '<div class="mb-detail"><button class="close-detail" onclick="document.getElementById(\'mbDetail\').innerHTML=\'\'">✕</button>';
+  html += '<h3 style="margin-top:0;">892.9306'+m.id+' — '+m.title+'</h3>';
+  html += '<p class="hint">'+m.bemerkung+'</p>';
+  html += '<table><tr><th>Lfd.</th><th>Tätigkeit</th>';
+  freqCols.forEach(c=>html += '<th>'+freqColsFull[c]+'</th>');
+  html += '<th class="mb-mark">Abn./Umb.</th></tr>';
+  m.items.forEach((it,idx)=>{
+    html += '<tr><td>'+(idx+1)+'</td><td>'+it.t+'</td>';
+    it.f.forEach(v=>html += '<td style="text-align:center;">'+(v===null?'–':v)+'</td>');
+    html += '<td class="mb-mark'+(it.f[3]==="X"?' on':'')+'">'+(it.f[3]==="X"?'✓':'–')+'</td></tr>';
+  });
+  html += '</table></div>';
+  document.getElementById('mbDetail').innerHTML = html;
+}
+
+renderMbList();
+</script>
+
+</body>
+</html>

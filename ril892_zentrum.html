@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Ril 892 Zentrum — Hub</title>
+<style>
+  :root{
+    --bg:#0f1720; --panel:#182432; --panel2:#1f2e40;
+    --accent:#e2001a; --accent2:#ff6b6b; --text:#e8edf3; --muted:#9fb0c3;
+    --ok:#2ecc71; --warn:#f4b400; --line:#33465c;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);}
+  header{background:linear-gradient(135deg,#1a2636,#0f1720);padding:20px 28px;border-bottom:3px solid var(--accent);}
+  header h1{margin:0;font-size:22px;}
+  header p{margin:4px 0 0;color:var(--muted);font-size:13px;}
+  main{padding:22px 28px 60px;max-width:1000px;margin:0 auto;}
+  h2{border-left:4px solid var(--accent);padding-left:10px;margin-top:34px;}
+  .hint{color:var(--muted);font-size:13px;margin-bottom:18px;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-top:16px;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px;text-decoration:none;color:var(--text);display:block;transition:border-color .15s;}
+  .card:hover{border-color:var(--accent);}
+  .card h3{margin:0 0 6px;font-size:16px;color:var(--text);}
+  .card .meta{color:var(--accent2);font-size:12px;margin-bottom:8px;}
+  .card p{margin:0;color:var(--muted);font-size:13px;}
+  .card.todo{opacity:.55;border-style:dashed;cursor:default;}
+  .badge{display:inline-block;background:var(--panel2);color:var(--muted);font-size:11px;padding:2px 8px;border-radius:10px;margin-left:6px;}
+  .badge.done{background:#1c2f22;color:var(--ok);}
+</style>
+</head>
+<body>
+<div id="pwGate" style="position:fixed;inset:0;background:#0f1720;color:#e8edf3;display:flex;align-items:center;justify-content:center;z-index:99999;font-family:'Segoe UI',Arial,sans-serif;">
+  <div style="background:#182432;border:1px solid #33465c;border-radius:12px;padding:28px 32px;max-width:320px;width:90%;text-align:center;">
+    <h2 style="margin:0 0 14px;font-size:17px;">Zugang geschützt</h2>
+    <input id="pwInput" type="password" placeholder="Passwort" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid #33465c;background:#1f2e40;color:#e8edf3;font-size:14px;margin-bottom:10px;box-sizing:border-box;" onkeydown="if(event.key==='Enter')checkPw()">
+    <button onclick="checkPw()" style="width:100%;padding:10px;border-radius:8px;border:none;background:#e2001a;color:#fff;font-size:14px;cursor:pointer;">Öffnen</button>
+    <p id="pwError" style="color:#ff6b6b;font-size:12px;margin:10px 0 0;display:none;">Falsches Passwort.</p>
+  </div>
+</div>
+<script>
+(function(){
+  var ok = localStorage.getItem('ril892auth') === 'ok';
+  if(ok){
+    var g=document.getElementById('pwGate');
+    if(g) g.style.display='none';
+  }
+  window.checkPw = function(){
+    var v = document.getElementById('pwInput').value;
+    if(v === '1234'){
+      localStorage.setItem('ril892auth','ok');
+      document.getElementById('pwGate').style.display='none';
+    } else {
+      document.getElementById('pwError').style.display='block';
+    }
+  };
+})();
+</script>
+
+
+<header>
+  <h1>Ril 892 Zentrum — LST-Anlagen montieren und instandhalten</h1>
+  <p>Hub-Startseite. Getrennt vom Lernzentrum (Ril 408/406/132.0118). Jede Baugruppe der Ril 892 (Teil 1 Grundsätze, Teil 2 Merk-/Messblätter, Teil 3 Arbeitsinformationen) bekommt hier eine eigene Datei — Mindmap, Checklisten/Entscheidungsbäume, Kennzahlen und durchsuchbarer Merkblatt-Katalog.</p>
+</header>
+
+<main>
+  <h2>Baugruppen mit eigener Datei</h2>
+  <p class="hint">Klick öffnet die jeweilige Baugruppen-Datei im selben Ordner.</p>
+  <div class="grid">
+    <a class="card" href="ril892_merkblaetter_schranken.html">
+      <div class="meta">892.9115 · 892.9315 Anhang 15</div>
+      <h3>BÜ-Technik (Schranken &amp; BÜSA) <span class="badge done">fertig</span></h3>
+      <p>Mindmap §1–30, Checkliste Arbeiten beginnen/beenden, Entscheidungsbaum Außerbetriebsetzung, Kennzahlen, 36 Prüf-Merkblätter (V03–A47).</p>
+    </a>
+    <a class="card" href="ril892_merkblaetter_weichen.html">
+      <div class="meta">892.9302 Anhang 2</div>
+      <h3>Zungen- und Herzstückverschlüsse <span class="badge done">fertig</span></h3>
+      <p>Weichenverschlüsse (Klammer-, Einheits-, Klinken-, WKV/WEV-Verschluss), Zungenrollvorrichtungen, Maße &amp; Toleranzen, 21 Merk-/Prüfblätter.</p>
+    </a>
+    <a class="card" href="ril892_merkblaetter_gleisfreimeldung.html">
+      <div class="meta">892.9105 · 892.9305 Anhang 5</div>
+      <h3>Gleisfreimeldeeinrichtungen <span class="badge done">fertig</span></h3>
+      <p>Achszähleinrichtungen (Sk11, Zp30-Familie, Frauscher ACS2000/Radsensoren) &amp; niederfrequente Gleisstromkreise, Gleisisolierung messen, 20 Merk-/Prüfblätter.</p>
+    </a>
+    <a class="card" href="ril892_merkblaetter_zugbeeinflussung.html">
+      <div class="meta">892.9107 · 892.9207 · 892.9307 Anhang 7</div>
+      <h3>Zugbeeinflussungsanlagen (PZB/LZB) <span class="badge done">fertig</span></h3>
+      <p>PZB-Gleismagnete/GÜ, Streckenanschlag S-Bahn, komplette LZB-Innenanlagen- &amp; Außenanlagenkette, Gleismagnet-Isolationswiderstand prüfen, 15 Merk-/Prüfblätter.</p>
+    </a>
+    <a class="card" href="ril892_merkblaetter_gleisschaltmittel.html">
+      <div class="meta">892.9106 · 892.9306 Anhang 6</div>
+      <h3>Gleisschaltmittel <span class="badge done">fertig</span></h3>
+      <p>Isolierte Schiene, Schienenkontakt S44, Magnetschienenkontakt MK/DMK, Radsensor-Familie (RSE, RS S, WSR, WSD-E), Impulsgeber, Radsensor-Einbaumaße, 11 Merkblätter.</p>
+    </a>
+    <a class="card" href="ril892_merkblaetter_stellsysteme.html">
+      <div class="meta">892.9303 Anhang 3</div>
+      <h3>Stellsysteme von Weichen <span class="badge done">fertig</span></h3>
+      <p>Weichenantriebe S700/S700K/L700H/L700M/ELS710, Zungenprüfkontakte, Endlagenprüfer, Weichenüberwachung WUE/WE, Stellkraft-Messverfahren &amp; Grenzwerte, 13 Merkblätter.</p>
+    </a>
+    <a class="card" href="ril892_merkblaetter_stromversorgung.html">
+      <div class="meta">892.9320 Anhang 20</div>
+      <h3>Stromversorgung <span class="badge done">fertig</span></h3>
+      <p>Netzersatz/SV allgemein, Batterie &amp; Kapazitätsprobe, Diesel-Generatoren, rotierende Umformer, Brennstoffzellensysteme, Grenzwerte &amp; Bauteil-Lebensdauer, 6 Merkblätter.</p>
+    </a>
+    <a class="card" href="ril892_merkblaetter_block.html">
+      <div class="meta">892.9128 · 892.9328 Anhang 28</div>
+      <h3>Felderblock, Relaisblock, TF-Block <span class="badge done">fertig</span></h3>
+      <p>Wechsel-/Gleichstromblockfeld, Tastensperren, Anschalter, Blockinduktoren, Signalmelder/Relais, Relaisblock, Schlüsseltechnik, 8 Merkblätter.</p>
+    </a>
+    <a class="card" href="ril892_merkblaetter_streckenblock.html">
+      <div class="meta">892.9308 Anhang 8</div>
+      <h3>Selbsttätiger Streckenblock <span class="badge done">fertig</span></h3>
+      <p>Selbstblock-Schalthäuser/-schränke, Relaisschränke AB2 66/67 und AB70, EB L2000, Erdungswiderstand messen (Dreileiterverfahren), 4 Merkblätter.</p>
+    </a>
+    <a class="card" href="ril892_merkblaetter_lichtsignale.html">
+      <div class="meta">892.9104 · 892.9204 · 892.9304 Anhang 4</div>
+      <h3>Lichtsignale <span class="badge done">fertig</span></h3>
+      <p>Haupt-/Vor-/Sperrsignale &amp; Zusatzanzeiger, LED-Signal ZSB 2000, Lichtsignale der ehem. DR, Weichensignale EOW (Siemens/Pintsch/BBR), Ausrichtpunkt-Tabelle, 6 Merkblätter.</p>
+    </a>
+  </div>
+
+  <h2>Noch nicht begonnen</h2>
+  <p class="hint">Baugruppen-Ordner liegen bereits vorsortiert in <code>Nach_Baugruppe/</code> — werden nach Bedarf ergänzt.</p>
+  <div class="grid">
+    <div class="card todo"><h3>Ablauftechnik</h3><p>70 PDFs — größte Baugruppe.</p></div>
+    <div class="card todo"><h3>Mechanische Stellwerksanlagen</h3><p>52 PDFs.</p></div>
+    <div class="card todo"><h3>Betriebszentralen</h3><p>35 PDFs.</p></div>
+    <div class="card todo"><h3>… weitere ca. 25 Baugruppen</h3><p>siehe <code>Nach_Baugruppe/</code>-Ordner.</p></div>
+  </div>
+</main>
+
+</body>
+</html>
